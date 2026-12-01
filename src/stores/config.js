@@ -1,10 +1,22 @@
 import { getExtensionInfo, getStorageValue, setStorageValue } from "../runtime/bridge-client.js";
-import { VIDEO_QUIZ_SETTING, createDefaultConfig, migrateConfig } from "./config-schema.js";
+import {
+  VIDEO_QUIZ_SETTING,
+  VIDEO_SHORTCUT_SETTING,
+  VIDEO_SPEED_SETTING,
+  createDefaultConfig,
+  migrateConfig
+} from "./config-schema.js";
 
-export { VIDEO_QUIZ_SETTING, createDefaultConfig, migrateConfig };
+export { VIDEO_QUIZ_SETTING, VIDEO_SHORTCUT_SETTING, VIDEO_SPEED_SETTING, createDefaultConfig, migrateConfig };
 
 const CONFIG_STORAGE_KEY = "config";
 const LEGACY_CONFIG_STORAGE_KEY = "globalConfig";
+const configChangeListeners = new Set();
+
+export const onConfigChange = (listener) => {
+  configChangeListeners.add(listener);
+  return () => configChangeListeners.delete(listener);
+};
 
 const getStoredConfigText = () => {
   const extConfig = getStorageValue(CONFIG_STORAGE_KEY);
@@ -50,6 +62,12 @@ export const applyExternalConfig = (serialized) => {
     store.platformParams = merged.platformParams;
     store.otherParams = merged.otherParams;
     store.queryApis = merged.queryApis;
+    configChangeListeners.forEach((fn) => {
+      try {
+        fn(store);
+      } catch {
+      }
+    });
   } catch {
   }
 };

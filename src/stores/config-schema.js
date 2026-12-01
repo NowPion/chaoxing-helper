@@ -1,6 +1,8 @@
 import { DEFAULT_AI_API_URL, DEFAULT_AI_MODEL } from "../ai/endpoints.js";
 
 export const VIDEO_QUIZ_SETTING = "视频弹题自动处理";
+export const VIDEO_SPEED_SETTING = "视频播放倍速";
+export const VIDEO_SHORTCUT_SETTING = "启用视频倍速快捷键";
 
 const isPlainObject = (value) => Object.prototype.toString.call(value) === "[object Object]";
 
@@ -54,7 +56,9 @@ export const createDefaultConfig = (version = "0.3.0") => ({
             { name: "章节作业自动提交", value: true, type: "boolean" },
             { name: "是否自动下一章节", value: true, type: "boolean" },
             { name: "只答题，不做其他", value: false, type: "boolean" },
-            { name: VIDEO_QUIZ_SETTING, value: true, type: "boolean" }
+            { name: VIDEO_QUIZ_SETTING, value: true, type: "boolean" },
+            { name: VIDEO_SPEED_SETTING, value: 1, type: "number", min: 0.5, max: 16, step: 0.5 },
+            { name: VIDEO_SHORTCUT_SETTING, value: true, type: "boolean" }
           ]
         },
         {
