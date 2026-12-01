@@ -788,3 +788,73 @@ input::placeholder {
   color: var(--ink);
   font-size: 10px;
 }
+
+/* Footer */
+.footer {
+  padding: 9px 15px 11px;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border);
+}
+
+.github-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-decoration: none;
+  color: var(--ink-secondary);
+  transition: color 0.15s;
+}
+
+.github-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 11px;
+}
+
+.github-meta svg {
+  flex-shrink: 0;
+  color: var(--ink);
+}
+
+.github-url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.star-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-border);
+  color: var(--brand);
+  font-size: 11px;
+  font-weight: 600;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.star-cta svg {
+  color: #d97706;
+  transition: color 0.15s;
+}
+
+.github-link:hover .github-meta {
+  color: var(--ink);
+}
+
+.github-link:hover .star-cta {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+.github-link:hover .star-cta svg {
+  color: #fde68a;
+}
