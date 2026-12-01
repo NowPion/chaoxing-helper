@@ -1,8 +1,8 @@
-import { _GM_xmlhttpRequest } from "../gm/index.js";
+import { httpRequest } from "../runtime/bridge-client.js";
 import { useConfigStore } from "../stores/config.js";
 import { sleep } from "../utils/dom.js";
 import { getCachedAnswer, setCachedAnswer } from "./cache.js";
-import { DEFAULT_LOCAL_API_URL, DEFAULT_LOCAL_MODEL, apiError, isObject, resolveOpenAiEndpoints } from "./endpoints.js";
+import { DEFAULT_AI_API_URL, DEFAULT_AI_MODEL, apiError, isObject, resolveOpenAiEndpoints } from "./endpoints.js";
 import { getAnswerValues, parseOpenAiResponse } from "./parser.js";
 import { buildQuestionMessages, extractQuestionImageUrls } from "./prompt.js";
 
@@ -29,7 +29,7 @@ const fetchImageAsDataUrl = (imageUrl, signal) => {
     };
     signal?.addEventListener("abort", onAbort, { once: true });
     try {
-      req = _GM_xmlhttpRequest({
+      req = httpRequest({
         url: imageUrl,
         method: "GET",
         responseType: "blob",
@@ -65,13 +65,13 @@ export const collectQuestionImages = async (question, signal) => {
   return results.filter((item) => typeof item === "string" && item.length > 0);
 };
 
-export const fetchLocalModels = async () => {
+export const fetchModels = async () => {
   const configStore = useConfigStore();
   const queryApi = configStore.queryApis[0];
   const apiKey = queryApi?.token?.trim() || "";
   let modelsUrl;
   try {
-    modelsUrl = resolveOpenAiEndpoints(queryApi?.url || DEFAULT_LOCAL_API_URL).modelsUrl;
+    modelsUrl = resolveOpenAiEndpoints(queryApi?.url || DEFAULT_AI_API_URL).modelsUrl;
   } catch (error) {
     return { ok: false, models: [], message: error instanceof Error ? error.message : "API 地址不正确" };
   }
@@ -80,7 +80,7 @@ export const fetchLocalModels = async () => {
     headers.Authorization = `Bearer ${apiKey}`;
   return new Promise((resolve) => {
     try {
-      _GM_xmlhttpRequest({
+      httpRequest({
         url: modelsUrl,
         method: "GET",
         headers,
@@ -112,12 +112,12 @@ export const fetchLocalModels = async () => {
             resolve({
               ok: false,
               models: [],
-              message: response.status === 401 ? "Magpie 鉴权失败，请填写有效的 Gateway Key" : `模型列表解析失败 (HTTP ${response.status})`
+              message: response.status === 401 ? "API 鉴权失败，请填写有效的 API Key" : `模型列表解析失败 (HTTP ${response.status})`
             });
           }
         },
-        onerror: () => resolve({ ok: false, models: [], message: "无法连接本地 Magpie，请确认 Docker 容器已运行且端口正确" }),
-        ontimeout: () => resolve({ ok: false, models: [], message: "连接本地 Magpie 超时" })
+        onerror: () => resolve({ ok: false, models: [], message: "无法连接模型服务，请确认接口地址与服务状态" }),
+        ontimeout: () => resolve({ ok: false, models: [], message: "连接模型服务超时" })
       });
     } catch {
       resolve({ ok: false, models: [], message: "发起请求失败" });
@@ -125,14 +125,17 @@ export const fetchLocalModels = async () => {
   });
 };
 
-export const testLocalConnection = async () => {
+export const testConnection = async () => {
   const configStore = useConfigStore();
   const queryApi = configStore.queryApis[0];
   const apiKey = queryApi?.token?.trim() || "";
-  const modelName = queryApi?.model?.trim() || DEFAULT_LOCAL_MODEL;
+  const modelName = queryApi?.model?.trim() || DEFAULT_AI_MODEL;
+  if (!modelName) {
+    return { ok: false, message: "请先填写或拉取选择模型名称" };
+  }
   let chatUrl;
   try {
-    chatUrl = resolveOpenAiEndpoints(queryApi?.url || DEFAULT_LOCAL_API_URL).chatUrl;
+    chatUrl = resolveOpenAiEndpoints(queryApi?.url || DEFAULT_AI_API_URL).chatUrl;
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : "API 地址不正确" };
   }
@@ -142,7 +145,7 @@ export const testLocalConnection = async () => {
   const startedAt = Date.now();
   return new Promise((resolve) => {
     try {
-      _GM_xmlhttpRequest({
+      httpRequest({
         url: chatUrl,
         method: "POST",
         headers,
@@ -171,7 +174,7 @@ export const testLocalConnection = async () => {
             resolve({ ok: false, message: `响应解析失败 (HTTP ${response.status})` });
           }
         },
-        onerror: () => resolve({ ok: false, message: "无法连接本地 Magpie，请确认 Docker 与端口正确" }),
+        onerror: () => resolve({ ok: false, message: "无法连接模型服务，请检查接口地址与网络状态" }),
         ontimeout: () => resolve({ ok: false, message: "测试请求超时（>30秒）" })
       });
     } catch {
@@ -198,7 +201,7 @@ const sendChatCompletion = ({ url, headers, data, signal, isCurrent, question, m
   if (!isCurrent())
     return abort();
   try {
-    request = _GM_xmlhttpRequest({
+    request = httpRequest({
       url,
       method: "POST",
       headers,
@@ -219,7 +222,7 @@ const sendChatCompletion = ({ url, headers, data, signal, isCurrent, question, m
           result = apiError(`模型响应解析出错 (HTTP ${response.status})`, response.status);
         }
         if (response.status === 401 && !result.error?.message) {
-          result = apiError("Magpie 鉴权失败，请填写有效的 Gateway Key 后重试", response.status);
+          result = apiError("API 鉴权失败，请检查 API Key 后重试", response.status);
         }
         const isVisionRejected = response.status === 400 && /(image|vision|multimodal|content.*array|unsupported.*type)/i.test(rawErrorText);
         const isTransientHttp = response.status === 429 || response.status >= 500;
@@ -230,8 +233,8 @@ const sendChatCompletion = ({ url, headers, data, signal, isCurrent, question, m
           visionRejected: isVisionRejected
         });
       },
-      onerror: () => finish(apiError("无法连接本地 Magpie 服务，请检查 Docker 与地址配置"), { retryable: true }),
-      ontimeout: () => finish(apiError("本地模型响应超时（>60秒）"), { retryable: true }),
+      onerror: () => finish(apiError("无法连接模型服务，请检查接口地址与服务状态"), { retryable: true }),
+      ontimeout: () => finish(apiError("模型响应超时（>60秒）"), { retryable: true }),
       onabort: () => finish(apiError("请求已取消"), { retryable: false })
     });
     if (signal?.aborted)
@@ -274,9 +277,13 @@ export const getAnswer = async (question, context = {}) => {
   const configStore = useConfigStore();
   const queryApi = configStore.queryApis[0];
   const apiKey = queryApi?.token?.trim() || "";
-  const apiBaseUrl = queryApi?.url?.trim() || DEFAULT_LOCAL_API_URL;
-  const modelName = queryApi?.model?.trim() || DEFAULT_LOCAL_MODEL;
+  const apiBaseUrl = queryApi?.url?.trim() || DEFAULT_AI_API_URL;
+  const modelName = queryApi?.model?.trim() || DEFAULT_AI_MODEL;
   const enableVision = queryApi?.enableVision !== false;
+
+  if (!modelName) {
+    return apiError("请先在扩展弹窗或「答题」页配置模型名称");
+  }
 
   let chatUrl;
   try {

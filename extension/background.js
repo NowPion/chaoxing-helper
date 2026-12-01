@@ -1,4 +1,4 @@
-// MV3 Background Service Worker: proxies local Magpie API requests & course image fetches without CORS issues
+// MV3 Background Service Worker: proxies OpenAI-compatible API requests & course image fetches without CORS issues
 const activeControllers = new Map();
 
 const arrayBufferToBase64 = (buffer) => {

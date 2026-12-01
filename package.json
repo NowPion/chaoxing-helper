@@ -1,12 +1,10 @@
 {
   "name": "chaoxing-helper",
   "version": "0.3.0",
-  "description": "超星学习通 / 知到智慧树网课辅助脚本（支持本地 Docker Magpie / OpenAI 兼容模型自动答题与图片识图）",
+  "description": "超星学习通 / 知到智慧树网课辅助 Chrome 扩展（支持任意 OpenAI 兼容模型自动答题与图片识图）",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "build:ext": "node scripts/build-ext.mjs",
-    "build:all": "npm run build && npm run build:ext",
     "test": "node --test tests/*.test.mjs"
   },
   "license": "MIT",

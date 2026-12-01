@@ -1,6 +1,6 @@
-import { DEFAULT_LOCAL_API_URL, DEFAULT_LOCAL_MODEL } from "../ai/endpoints.js";
+import { DEFAULT_AI_API_URL, DEFAULT_AI_MODEL } from "../ai/endpoints.js";
 import { pinia } from "../globals.js";
-import { _GM_getValue, _GM_setValue, getScriptInfo } from "../gm/index.js";
+import { getExtensionInfo, getStorageValue, setStorageValue } from "../runtime/bridge-client.js";
 
 export const VIDEO_QUIZ_SETTING = "视频弹题自动处理";
 
@@ -94,13 +94,13 @@ const setLocalStorageConfig = (serializedConfig) => {
 };
 
 const getStoredConfigText = () => {
-  const gmConfig = _GM_getValue?.(CONFIG_STORAGE_KEY);
-  if (typeof gmConfig === "string" && gmConfig)
-    return gmConfig;
+  const extConfig = getStorageValue(CONFIG_STORAGE_KEY);
+  if (typeof extConfig === "string" && extConfig)
+    return extConfig;
   const localConfig = getLocalStorageConfig();
   if (localConfig)
     return localConfig;
-  const legacyConfig = _GM_getValue?.(LEGACY_CONFIG_STORAGE_KEY);
+  const legacyConfig = getStorageValue(LEGACY_CONFIG_STORAGE_KEY);
   if (typeof legacyConfig === "string" && legacyConfig)
     return legacyConfig;
   return "";
@@ -108,8 +108,8 @@ const getStoredConfigText = () => {
 
 export const persistConfig = (config) => {
   const serializedConfig = JSON.stringify(config);
-  _GM_setValue?.(CONFIG_STORAGE_KEY, serializedConfig);
-  _GM_setValue?.(LEGACY_CONFIG_STORAGE_KEY, serializedConfig);
+  setStorageValue(CONFIG_STORAGE_KEY, serializedConfig);
+  setStorageValue(LEGACY_CONFIG_STORAGE_KEY, serializedConfig);
   try {
     const sanitized = cloneLatestValue(config);
     if (Array.isArray(sanitized.queryApis)) {
@@ -126,7 +126,7 @@ export const persistConfig = (config) => {
 
 export const useConfigStore = pinia.defineStore("configStore", {
   state: () => {
-    const scriptInfo = getScriptInfo();
+    const scriptInfo = getExtensionInfo();
     const defaultConfig = {
       version: scriptInfo.version,
       isMinus: false,
@@ -190,10 +190,10 @@ export const useConfigStore = pinia.defineStore("configStore", {
       },
       queryApis: [
         {
-          name: "Magpie",
+          name: "AI",
           token: "",
-          url: DEFAULT_LOCAL_API_URL,
-          model: DEFAULT_LOCAL_MODEL,
+          url: DEFAULT_AI_API_URL,
+          model: DEFAULT_AI_MODEL,
           enableVision: true
         }
       ]

@@ -1,4 +1,4 @@
-import { DEFAULT_LOCAL_API_URL, DEFAULT_LOCAL_MODEL, isObject, resolveOpenAiEndpoints } from "../src/ai/endpoints.js";
+import { DEFAULT_AI_API_URL, DEFAULT_AI_MODEL, isObject, resolveOpenAiEndpoints } from "../src/ai/endpoints.js";
 
 const CONFIG_KEY = "config";
 const LEGACY_CONFIG_KEY = "globalConfig";
@@ -50,10 +50,10 @@ const renderChips = () => {
 const buildMergedConfig = () => {
   const base = isObject(storedFullConfig) ? structuredClone(storedFullConfig) : {};
   const nextApi = {
-    name: "Magpie",
-    url: urlInput.value.trim() || DEFAULT_LOCAL_API_URL,
+    name: "AI",
+    url: urlInput.value.trim() || DEFAULT_AI_API_URL,
     token: tokenInput.value.trim(),
-    model: modelInput.value.trim() || DEFAULT_LOCAL_MODEL,
+    model: modelInput.value.trim() || DEFAULT_AI_MODEL,
     enableVision: visionInput.checked
   };
   base.queryApis = [nextApi];
@@ -94,9 +94,9 @@ const loadInitialState = () => {
       }
     }
     const api = storedFullConfig?.queryApis?.[0] || {};
-    urlInput.value = api.url && !String(api.url).includes("search.tikuhai.com") ? api.url : DEFAULT_LOCAL_API_URL;
+    urlInput.value = api.url && !String(api.url).includes("search.tikuhai.com") ? api.url : DEFAULT_AI_API_URL;
     tokenInput.value = api.token || "";
-    modelInput.value = api.model || DEFAULT_LOCAL_MODEL;
+    modelInput.value = api.model || DEFAULT_AI_MODEL;
     visionInput.checked = api.enableVision !== false;
   });
   refreshCacheCount();
@@ -127,7 +127,7 @@ fetchModelsBtn.addEventListener("click", async () => {
     return showStatus(error instanceof Error ? error.message : "接口地址格式不正确", true);
   }
   fetchModelsBtn.disabled = true;
-  showStatus("正在拉取本地 Magpie 模型列表…");
+  showStatus("正在拉取模型列表…");
   try {
     const headers = { Accept: "application/json" };
     const key = tokenInput.value.trim();
@@ -153,15 +153,14 @@ fetchModelsBtn.addEventListener("click", async () => {
       renderChips();
       return showStatus(res.status >= 400 ? `请求失败 (HTTP ${res.status})` : "未获取到可用模型", true);
     }
-    const current = modelInput.value.trim();
-    if (!current || (current === DEFAULT_LOCAL_MODEL && !loadedModels.includes(DEFAULT_LOCAL_MODEL))) {
+    if (!modelInput.value.trim()) {
       modelInput.value = loadedModels[0];
       saveConfig();
     }
     renderChips();
     showStatus(`已获取 ${loadedModels.length} 个模型，点击下方标签即可切换`);
   } catch {
-    showStatus("无法连接本地 Magpie，请确认 Docker 容器已运行且端口正确", true);
+    showStatus("无法连接模型服务，请确认接口地址与服务状态", true);
   } finally {
     fetchModelsBtn.disabled = false;
   }
@@ -169,6 +168,10 @@ fetchModelsBtn.addEventListener("click", async () => {
 
 testBtn.addEventListener("click", async () => {
   saveConfig();
+  const modelName = modelInput.value.trim();
+  if (!modelName) {
+    return showStatus("请先填写或拉取选择模型名称", true);
+  }
   let chatUrl;
   try {
     chatUrl = resolveOpenAiEndpoints(urlInput.value).chatUrl;
@@ -183,7 +186,6 @@ testBtn.addEventListener("click", async () => {
     const key = tokenInput.value.trim();
     if (key)
       headers.Authorization = `Bearer ${key}`;
-    const modelName = modelInput.value.trim() || DEFAULT_LOCAL_MODEL;
     const res = await fetch(chatUrl, {
       method: "POST",
       headers,
@@ -206,7 +208,7 @@ testBtn.addEventListener("click", async () => {
     }
     showStatus(`连接成功！模型 ${payload?.model || modelName} 响应耗时 ${elapsed}s`);
   } catch {
-    showStatus("无法连接本地 Magpie，请检查 Docker 与端口配置", true);
+    showStatus("无法连接模型服务，请检查接口地址与网络状态", true);
   } finally {
     testBtn.disabled = false;
   }

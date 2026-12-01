@@ -1,5 +1,5 @@
 import { extractJudgementToken } from "../utils/dom.js";
-import { DEFAULT_LOCAL_MODEL, apiError, isObject } from "./endpoints.js";
+import { DEFAULT_AI_MODEL, apiError, isObject } from "./endpoints.js";
 import { countBlankFields, normalizeQuestionKind } from "./prompt.js";
 
 export const extractAssistantText = (payload) => {
@@ -169,8 +169,8 @@ export const parseOpenAiResponse = (payload, status, question, requestedModel) =
     },
     error: null,
     meta: {
-      model: payload.model || requestedModel || DEFAULT_LOCAL_MODEL,
-      credit_remaining: "本地模型"
+      model: payload.model || requestedModel || DEFAULT_AI_MODEL || "AI",
+      credit_remaining: "AI 模型"
     }
   };
 };

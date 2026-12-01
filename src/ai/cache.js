@@ -1,6 +1,6 @@
 import { md5 } from "../globals.js";
-import { _GM_getValue, _GM_setValue } from "../gm/index.js";
-import { DEFAULT_LOCAL_MODEL, isObject } from "./endpoints.js";
+import { getStorageValue, setStorageValue } from "../runtime/bridge-client.js";
+import { DEFAULT_AI_MODEL, isObject } from "./endpoints.js";
 import { normalizeQuestionKind } from "./prompt.js";
 
 const ANSWER_CACHE_STORAGE_KEY = "local_ai_answer_cache_v1";
@@ -12,7 +12,7 @@ const loadAnswerCache = () => {
     return answerCacheMap;
   answerCacheMap = new Map();
   try {
-    const raw = _GM_getValue?.(ANSWER_CACHE_STORAGE_KEY);
+    const raw = getStorageValue(ANSWER_CACHE_STORAGE_KEY);
     if (typeof raw === "string" && raw) {
       const entries = JSON.parse(raw);
       if (Array.isArray(entries)) {
@@ -38,7 +38,7 @@ const saveAnswerCache = () => {
         break;
       answerCacheMap.delete(oldestKey);
     }
-    _GM_setValue?.(ANSWER_CACHE_STORAGE_KEY, JSON.stringify(Array.from(answerCacheMap.entries())));
+    setStorageValue(ANSWER_CACHE_STORAGE_KEY, JSON.stringify(Array.from(answerCacheMap.entries())));
   } catch {
   }
 };
@@ -69,14 +69,14 @@ export const setCachedAnswer = (question, values, model) => {
   const cache = loadAnswerCache();
   const key = buildAnswerCacheKey(question);
   cache.delete(key);
-  cache.set(key, { values, model: model || DEFAULT_LOCAL_MODEL, ts: Date.now() });
+  cache.set(key, { values, model: model || DEFAULT_AI_MODEL || "AI", ts: Date.now() });
   saveAnswerCache();
 };
 
 export const clearAnswerCache = () => {
   answerCacheMap = new Map();
   try {
-    _GM_setValue?.(ANSWER_CACHE_STORAGE_KEY, "[]");
+    setStorageValue(ANSWER_CACHE_STORAGE_KEY, "[]");
   } catch {
   }
 };

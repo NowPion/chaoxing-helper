@@ -13,7 +13,7 @@
           <img src="icons/icon48.png" alt="logo" class="logo" />
           <div>
             <h1 class="title">chaoxing-helper</h1>
-            <p class="subtitle">本地 Magpie / OpenAI 兼容模型配置</p>
+            <p class="subtitle">OpenAI 兼容 AI 模型配置</p>
           </div>
         </div>
         <span class="badge">v0.3.0</span>
@@ -22,13 +22,13 @@
       <main class="form">
         <label class="field">
           <span class="label">接口地址</span>
-          <input id="apiUrl" type="text" placeholder="http://127.0.0.1:3425/v1/chat/completions" />
+          <input id="apiUrl" type="text" placeholder="如 http://127.0.0.1:11434/v1 或 https://api.openai.com/v1" />
         </label>
 
         <label class="field">
-          <span class="label">Magpie Gateway Key</span>
+          <span class="label">API Key</span>
           <div class="input-row">
-            <input id="apiToken" type="password" placeholder="填写 Authorization Bearer Key" />
+            <input id="apiToken" type="password" placeholder="填写 Authorization Bearer Key（可选）" />
             <button id="toggleToken" type="button" class="btn btn-ghost">显示</button>
           </div>
         </label>

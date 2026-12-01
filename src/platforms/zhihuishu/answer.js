@@ -1,4 +1,4 @@
-import { _unsafeWindow } from "../../gm/index.js";
+import { pageWindow } from "../../runtime/bridge-client.js";
 import { useLogStore } from "../../stores/log.js";
 import { useQuestionStore } from "../../stores/question.js";
 import { sleep } from "../../utils/dom.js";
@@ -14,16 +14,16 @@ export const useZhsAnswerLogic = async () => {
   logStore.addLog("正在解析题目, 请等待5s", "warning");
   new XMLHttpRequestInterceptor(["gateway/t/v1/answer/hasAnswer"], async () => {
     await sleep(1);
-    _unsafeWindow.document.getSelection = function () {
+    pageWindow.document.getSelection = function () {
       return {
         removeAllRanges() {}
       };
     };
-    _unsafeWindow.document.onselectstart = true;
-    _unsafeWindow.document.oncontextmenu = true;
-    _unsafeWindow.document.oncut = true;
-    _unsafeWindow.document.oncopy = true;
-    _unsafeWindow.document.onpaste = true;
+    pageWindow.document.onselectstart = true;
+    pageWindow.document.oncontextmenu = true;
+    pageWindow.document.oncut = true;
+    pageWindow.document.oncopy = true;
+    pageWindow.document.onpaste = true;
     await new ZhsQuestionHandler().init();
     return true;
   });

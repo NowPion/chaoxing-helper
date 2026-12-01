@@ -1,6 +1,5 @@
 import { clearAnswerCache, getAnswerCacheCount } from "../ai/cache.js";
-import { fetchLocalModels, getAnswer, testLocalConnection } from "../ai/client.js";
-import { DEFAULT_LOCAL_MODEL } from "../ai/endpoints.js";
+import { fetchModels, getAnswer, testConnection } from "../ai/client.js";
 import { getAnswerValues } from "../ai/parser.js";
 import { vue } from "../globals.js";
 import { useConfigStore } from "../stores/config.js";
@@ -42,15 +41,15 @@ export const AnswerTab = vue.defineComponent({
         return;
       isLoadingModels.value = true;
       modelStatusError.value = false;
-      modelStatus.value = "正在拉取 Magpie 模型列表…";
+      modelStatus.value = "正在拉取模型列表…";
       try {
-        const res = await fetchLocalModels();
+        const res = await fetchModels();
         modelOptions.value = res.models;
         modelStatus.value = res.message;
         modelStatusError.value = !res.ok;
         if (res.ok && res.models.length) {
           const current = String(configStore.queryApis[0].model || "").trim();
-          if (!current || (current === DEFAULT_LOCAL_MODEL && !res.models.includes(DEFAULT_LOCAL_MODEL))) {
+          if (!current) {
             configStore.queryApis[0].model = res.models[0];
           }
         }
@@ -64,9 +63,9 @@ export const AnswerTab = vue.defineComponent({
         return;
       isTesting.value = true;
       modelStatusError.value = false;
-      modelStatus.value = "正在测试 Magpie 模型连接…";
+      modelStatus.value = "正在测试模型连接…";
       try {
-        const res = await testLocalConnection();
+        const res = await testConnection();
         modelStatus.value = res.message;
         modelStatusError.value = !res.ok;
       } finally {
@@ -142,7 +141,7 @@ export const AnswerTab = vue.defineComponent({
             size: "small",
             modelValue: vue.unref(configStore).queryApis[0].url,
             "onUpdate:modelValue": _cache[3] || (_cache[3] = ($event) => { vue.unref(configStore).queryApis[0].url = $event; }),
-            placeholder: "http://127.0.0.1:3425/v1/chat/completions"
+            placeholder: "OpenAI 兼容接口地址，如 http://127.0.0.1:11434/v1"
           }, {
             prepend: vue.withCtx(() => [
               vue.createVNode(ElButton, { class: "token-label" }, {
@@ -160,7 +159,7 @@ export const AnswerTab = vue.defineComponent({
             type: isTokenEditing.value ? "text" : "password",
             onFocus: _cache[1] || (_cache[1] = () => { isTokenEditing.value = true; }),
             onBlur: _cache[2] || (_cache[2] = () => { isTokenEditing.value = false; }),
-            placeholder: "填写本地 Magpie Gateway Key（Authorization Bearer）"
+            placeholder: "填写 API Key（无鉴权本地服务可留空）"
           }, {
             prepend: vue.withCtx(() => [
               vue.createVNode(ElButton, { class: "token-label" }, {
@@ -175,7 +174,7 @@ export const AnswerTab = vue.defineComponent({
             size: "small",
             modelValue: vue.unref(configStore).queryApis[0].model,
             "onUpdate:modelValue": _cache[4] || (_cache[4] = ($event) => { vue.unref(configStore).queryApis[0].model = $event; }),
-            placeholder: "填写模型名称，或点击右侧拉取 Magpie 模型列表"
+            placeholder: "填写模型名称，或点击右侧拉取可用模型列表"
           }, {
             prepend: vue.withCtx(() => [
               vue.createVNode(ElButton, { class: "token-label" }, {

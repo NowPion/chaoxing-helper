@@ -32,8 +32,8 @@ const ContentTabs = vue.defineComponent({
     const cardWidth = vue.computed(() => (configStore.menuIndex === ANSWER_TAB_NAME ? ANSWER_CARD_WIDTH : DEFAULT_CARD_WIDTH));
 
     document.querySelector("li>a.experience:not([onclick])")?.click();
-    logStore.addLog("脚本加载成功（本地 Magpie AI 模式），正在解析网页", "primary");
-    logStore.addLog("请不要多个同类脚本同时启用，避免冲突", "warning");
+    logStore.addLog("扩展加载成功（自定义 AI 模型模式），正在解析网页", "primary");
+    logStore.addLog("请不要多个同类扩展同时启用，避免冲突", "warning");
 
     const urlLogicPairs = [
       { keyword: "/mycourse/studentstudy", logic: useCxChapterLogic },
@@ -225,7 +225,7 @@ const FloatingLayout = vue.defineComponent({
                   teleported: false,
                   effect: "dark",
                   placement: "top-start",
-                  content: "<span>注意事项：<br/>请尽量使用新版课程页面，并在「答题」页配置本地 Magpie 密钥。<br/></span>",
+                  content: "<span>注意事项：<br/>请尽量使用新版课程页面，并在扩展弹窗或「答题」页配置模型接口。<br/></span>",
                   "raw-content": ""
                 }, {
                   default: vue.withCtx(() => [

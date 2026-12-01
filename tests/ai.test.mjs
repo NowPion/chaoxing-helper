@@ -6,17 +6,18 @@ import { buildQuestionMessages, extractQuestionImageUrls } from "../src/ai/promp
 import { sanitizeDisplayHtml } from "../src/utils/dom.js";
 
 test("resolveOpenAiEndpoints normalizes base, /v1, and full chat URLs", () => {
-  assert.deepEqual(resolveOpenAiEndpoints("http://127.0.0.1:3425"), {
-    chatUrl: "http://127.0.0.1:3425/v1/chat/completions",
-    modelsUrl: "http://127.0.0.1:3425/v1/models"
+  assert.throws(() => resolveOpenAiEndpoints(""), /接口地址/);
+  assert.deepEqual(resolveOpenAiEndpoints("http://127.0.0.1:11434"), {
+    chatUrl: "http://127.0.0.1:11434/v1/chat/completions",
+    modelsUrl: "http://127.0.0.1:11434/v1/models"
   });
-  assert.deepEqual(resolveOpenAiEndpoints("http://127.0.0.1:3425/v1/"), {
-    chatUrl: "http://127.0.0.1:3425/v1/chat/completions",
-    modelsUrl: "http://127.0.0.1:3425/v1/models"
+  assert.deepEqual(resolveOpenAiEndpoints("http://127.0.0.1:11434/v1/"), {
+    chatUrl: "http://127.0.0.1:11434/v1/chat/completions",
+    modelsUrl: "http://127.0.0.1:11434/v1/models"
   });
-  assert.deepEqual(resolveOpenAiEndpoints("http://127.0.0.1:3425/v1/chat/completions"), {
-    chatUrl: "http://127.0.0.1:3425/v1/chat/completions",
-    modelsUrl: "http://127.0.0.1:3425/v1/models"
+  assert.deepEqual(resolveOpenAiEndpoints("https://api.openai.com/v1/chat/completions"), {
+    chatUrl: "https://api.openai.com/v1/chat/completions",
+    modelsUrl: "https://api.openai.com/v1/models"
   });
 });
 

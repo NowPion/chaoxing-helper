@@ -1,4 +1,4 @@
-import { _unsafeWindow } from "../../gm/index.js";
+import { pageWindow } from "../../runtime/bridge-client.js";
 import { useConfigStore } from "../../stores/config.js";
 import { useLogStore } from "../../stores/log.js";
 import { useQuestionStore } from "../../stores/question.js";
@@ -13,7 +13,7 @@ const isVisibleElement = (element) => {
 };
 
 const clickNextStepButton = () => {
-  const examDocument = _unsafeWindow.document || document;
+  const examDocument = pageWindow.document || document;
   const buttons = Array.from(examDocument.querySelectorAll(".nextDiv a"));
   const nextStepButton = buttons.find((button) => isVisibleElement(button) && (button.getAttribute("onclick")?.includes("topreview") || button.textContent?.trim() === NEXT_STEP_TEXT));
   if (!nextStepButton)
@@ -37,7 +37,7 @@ export const useCxExamLogic = async () => {
       logStore.addLog("已经到最后一题，正在点击下一步", "success");
       return;
     }
-    _unsafeWindow.getTheNextQuestion(1);
+    pageWindow.getTheNextQuestion(1);
   } else {
     logStore.addLog("已经关闭自动切换，在设置里可更改", "danger");
   }

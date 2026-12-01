@@ -1,4 +1,4 @@
-import { _unsafeWindow } from "../gm/index.js";
+import { pageWindow } from "../runtime/bridge-client.js";
 import { useConfigStore } from "../stores/config.js";
 import { useLogStore } from "../stores/log.js";
 import { useQuestionStore } from "../stores/question.js";
@@ -6,7 +6,7 @@ import { useQuestionStore } from "../stores/question.js";
 export class BaseQuestionHandler {
   constructor() {
     this._document = document;
-    this._window = _unsafeWindow;
+    this._window = pageWindow;
     this.questions = [];
     this.correctNum = 0;
     const logStore = useLogStore();

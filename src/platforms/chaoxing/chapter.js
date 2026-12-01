@@ -1,6 +1,6 @@
 import { getAnswer } from "../../ai/client.js";
 import { rxjs, vue } from "../../globals.js";
-import { _unsafeWindow } from "../../gm/index.js";
+import { pageWindow } from "../../runtime/bridge-client.js";
 import { VIDEO_QUIZ_SETTING, useConfigStore } from "../../stores/config.js";
 import { useLogStore } from "../../stores/log.js";
 import { useQuestionStore } from "../../stores/question.js";
@@ -375,7 +375,7 @@ export const useCxChapterLogic = () => {
 
   const processBook = async (iframeWindow) => {
     logStore.addLog("发现一个电子书，正在解析", "warning");
-    _unsafeWindow.top.onchangepage(iframeWindow.getFrameAttr("end"));
+    pageWindow.top.onchangepage(iframeWindow.getFrameAttr("end"));
     logStore.addLog("阅读完成", "success");
   };
 

@@ -1,5 +1,5 @@
-export const DEFAULT_LOCAL_API_URL = "http://127.0.0.1:3425/v1/chat/completions";
-export const DEFAULT_LOCAL_MODEL = "auto";
+export const DEFAULT_AI_API_URL = "";
+export const DEFAULT_AI_MODEL = "";
 
 export const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
@@ -15,7 +15,11 @@ export const apiError = (message, status) => ({
 });
 
 export const resolveOpenAiEndpoints = (rawUrl) => {
-  const baseUrl = new URL(String(rawUrl || DEFAULT_LOCAL_API_URL).trim());
+  const input = String(rawUrl || "").trim();
+  if (!input) {
+    throw new Error("请先填写模型 API 接口地址");
+  }
+  const baseUrl = new URL(input);
   if (baseUrl.protocol !== "http:" && baseUrl.protocol !== "https:") {
     throw new Error("模型 API 地址必须使用 HTTP 或 HTTPS");
   }

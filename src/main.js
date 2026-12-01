@@ -1,5 +1,5 @@
 import { ElementPlus, pinia, vue } from "./globals.js";
-import { _GM_getResourceText, _unsafeWindow, onExternalConfigChange, whenStorageReady } from "./gm/index.js";
+import { getResourceText, onExternalConfigChange, pageWindow, whenStorageReady } from "./runtime/bridge-client.js";
 import { hookError, hookWebpack } from "./platforms/zhihuishu/hooks.js";
 import { useConfigStore } from "./stores/config.js";
 import layoutCss from "./styles/layout.css";
@@ -9,7 +9,7 @@ const BOOTSTRAP_INTERVAL = 100;
 const COMPLETE_READY_STATE = "complete";
 const ELEMENT_PLUS_STYLE_RESOURCE = "ElementPlusStyle";
 
-const currentUrl = _unsafeWindow.location.href;
+const currentUrl = pageWindow.location.href;
 if (currentUrl.includes("zhihuishu.com")) {
   hookWebpack();
   hookError();
@@ -28,7 +28,7 @@ const createShadowMountNode = () => {
   document.body.append(shadowHost);
   shadowRoot.appendChild(mountNode);
   shadowRoot.adoptedStyleSheets = [
-    createStyleSheet(_GM_getResourceText?.(ELEMENT_PLUS_STYLE_RESOURCE) ?? ""),
+    createStyleSheet(getResourceText(ELEMENT_PLUS_STYLE_RESOURCE)),
     createStyleSheet(layoutCss)
   ];
   return mountNode;

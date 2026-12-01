@@ -1,13 +1,13 @@
-import { _unsafeWindow } from "../../gm/index.js";
+import { pageWindow } from "../../runtime/bridge-client.js";
 
 export const hookWebpack = () => {
-  const originCall = _unsafeWindow.Function.prototype.call;
+  const originCall = pageWindow.Function.prototype.call;
   let hooked = false;
-  _unsafeWindow.Function.prototype.call = function (...args) {
+  pageWindow.Function.prototype.call = function (...args) {
     const result = originCall.apply(this, args);
     if (!hooked && args[0]?.a?.version === "2.5.0") {
       hooked = true;
-      _unsafeWindow.Function.prototype.call = originCall;
+      pageWindow.Function.prototype.call = originCall;
       const install = args[1].exports.a.install;
       args[1].exports.a.install = function (...installArgs) {
         installArgs[0].mixin({
@@ -24,16 +24,16 @@ export const hookWebpack = () => {
 };
 
 export const hookError = () => {
-  const oldset = _unsafeWindow.setInterval;
-  const oldout = _unsafeWindow.setTimeout;
-  _unsafeWindow.setInterval = function (...args) {
+  const oldset = pageWindow.setInterval;
+  const oldout = pageWindow.setTimeout;
+  pageWindow.setInterval = function (...args) {
     const err = new Error();
     if (err.stack && err.stack.includes("checkoutNotTrustScript")) {
       return -1;
     }
     return oldset.call(this, ...args);
   };
-  _unsafeWindow.setTimeout = function (...args) {
+  pageWindow.setTimeout = function (...args) {
     const err = new Error();
     if (err.stack && err.stack.includes("checkoutNotTrustScript")) {
       return -1;

@@ -1,5 +1,5 @@
 import { md5 } from "../../globals.js";
-import { _GM_getResourceText } from "../../gm/index.js";
+import { getResourceText } from "../../runtime/bridge-client.js";
 import Font from "../../vendor/typr.js";
 
 function base64ToArrayBuffer(base64) {
@@ -46,7 +46,7 @@ export function decrypt(iframeDocument) {
 
   const fontBuffer = base64ToArrayBuffer(fontData);
   const font = new Font(fontBuffer);
-  const table = JSON.parse(_GM_getResourceText("ttf"));
+  const table = JSON.parse(getResourceText("ttf"));
   const match = {};
   usedCodes.forEach((code) => {
     const glyph = font.codeToGlyph(code);
