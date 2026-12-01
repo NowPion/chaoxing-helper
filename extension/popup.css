@@ -739,3 +739,52 @@ input::placeholder {
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+
+.speed-chips {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+
+.speed-chip {
+  height: 26px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg-canvas);
+  color: var(--ink-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: all 0.14s;
+}
+
+.speed-chip:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.speed-chip.is-active {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
+}
+
+.hint-note {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--bg-canvas);
+}
+
+.hint-note code {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  font-size: 10px;
+}

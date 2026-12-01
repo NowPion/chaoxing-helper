@@ -7,6 +7,8 @@ import { useLogStore } from "../src/stores/log.js";
 import { useQuestionStore } from "../src/stores/question.js";
 import { sanitizeDisplayHtml } from "../src/utils/dom.js";
 import { buildCandidateCombinations } from "../src/platforms/chaoxing/video-quiz.js";
+import { clampPlaybackRate } from "../src/platforms/chaoxing/video-speed.js";
+import { VIDEO_SPEED_SETTING, createDefaultConfig, migrateConfig } from "../src/stores/config-schema.js";
 
 test("resolveOpenAiEndpoints normalizes base, /v1, and full chat URLs", () => {
   assert.throws(() => resolveOpenAiEndpoints(""), /接口地址/);
@@ -137,4 +139,14 @@ test("buildCandidateCombinations generates single and prioritized multiple-choic
   assert.equal(multi[2].length, 2);
   assert.equal(multi[3].length, 3);
   assert.equal(multi[4].length, 1);
+});
+
+test("video speed helpers clamp bounds and migrate config cleanly", () => {
+  assert.equal(clampPlaybackRate(0.1), 0.5);
+  assert.equal(clampPlaybackRate(20), 16);
+  assert.equal(clampPlaybackRate(2.5), 2.5);
+
+  const migrated = migrateConfig({ version: "0.2.8" }, createDefaultConfig());
+  const cxParams = migrated.platformParams.cx.parts[0].params;
+  assert.equal(cxParams.find((p) => p.name === VIDEO_SPEED_SETTING)?.value, 1);
 });

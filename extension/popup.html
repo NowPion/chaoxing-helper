@@ -140,6 +140,24 @@
       <!-- Tab 3: 运行设置 -->
       <section class="panel" data-panel="settings" hidden>
         <div class="card-block setting-list">
+          <div class="section-label">视频倍速控制</div>
+          <div class="num-row">
+            <span>默认播放倍速（x）</span>
+            <input type="number" id="cxVideoSpeed" min="0.5" max="16" step="0.5" />
+          </div>
+          <div id="speedPresets" class="speed-chips">
+            <button type="button" class="speed-chip" data-speed="1">1x</button>
+            <button type="button" class="speed-chip" data-speed="1.5">1.5x</button>
+            <button type="button" class="speed-chip" data-speed="2">2x</button>
+            <button type="button" class="speed-chip" data-speed="3">3x</button>
+            <button type="button" class="speed-chip" data-speed="4">4x</button>
+          </div>
+          <div class="hint-note">
+            修改后实时生效，无需刷新页面；建议 1x–2x，过高倍速部分课程可能不计进度。
+          </div>
+        </div>
+
+        <div class="card-block setting-list">
           <div class="section-label">超星学习通</div>
           <div class="switch-row">
             <span>章节作业自动提交</span>

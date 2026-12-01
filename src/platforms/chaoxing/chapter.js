@@ -1,7 +1,12 @@
 import { getAnswer } from "../../ai/client.js";
 import { rxjs } from "../../globals.js";
 import { pageWindow } from "../../runtime/bridge-client.js";
-import { VIDEO_QUIZ_SETTING, useConfigStore } from "../../stores/config.js";
+import {
+  VIDEO_QUIZ_SETTING,
+  VIDEO_SPEED_SETTING,
+  onConfigChange,
+  useConfigStore
+} from "../../stores/config.js";
 import { useLogStore } from "../../stores/log.js";
 import { useQuestionStore } from "../../stores/question.js";
 import { sleep } from "../../utils/dom.js";
@@ -9,6 +14,7 @@ import { IframeUtils, getConcatMap } from "../../utils/iframe.js";
 import { decrypt } from "./decrypt.js";
 import { CxQuestionHandler } from "./question-handler.js";
 import { watchVideoQuiz } from "./video-quiz.js";
+import { attachVideoSpeedController } from "./video-speed.js";
 
 export const useCxChapterLogic = () => {
   const logStore = useLogStore();
@@ -128,6 +134,7 @@ export const useCxChapterLogic = () => {
     let settled = false;
     let mediaElement = null;
     let quiz;
+    let speedController;
     const MAX_PLAY_RETRIES = 3;
     let playPending = false;
     let playInterruptions = 0;
@@ -145,6 +152,7 @@ export const useCxChapterLogic = () => {
       clearInterval(intervalId);
       clearResumeTimer();
       quiz?.dispose();
+      speedController?.dispose();
       mediaElement?.removeEventListener("pause", resume);
       mediaElement?.removeEventListener("ended", ended);
       mediaElement?.removeEventListener("playing", playing);
@@ -270,6 +278,13 @@ export const useCxChapterLogic = () => {
           mediaElement.addEventListener("pause", resume);
           mediaElement.addEventListener("ended", ended);
           mediaElement.addEventListener("playing", playing);
+          speedController = attachVideoSpeedController({
+            mediaElement,
+            signal: context.signal,
+            getConfiguredRate: () => configStore.platformParams.cx.parts[0].params.find((param) => param.name === VIDEO_SPEED_SETTING)?.value ?? 1,
+            subscribeConfig: onConfigChange,
+            log: (message, type) => logStore.addLog(message, type)
+          });
           if (mediaType === "video") {
             quiz = watchVideoQuiz({
               document: iframeDocument,

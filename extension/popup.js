@@ -1,5 +1,10 @@
 import { DEFAULT_AI_API_URL, DEFAULT_AI_MODEL, isObject, resolveOpenAiEndpoints } from "../src/ai/endpoints.js";
-import { createDefaultConfig, migrateConfig } from "../src/stores/config-schema.js";
+import { clampPlaybackRate } from "../src/platforms/chaoxing/video-speed.js";
+import {
+  VIDEO_SPEED_SETTING,
+  createDefaultConfig,
+  migrateConfig
+} from "../src/stores/config-schema.js";
 
 const CONFIG_KEY = "config";
 const LEGACY_CONFIG_KEY = "globalConfig";
@@ -83,6 +88,8 @@ const questionListEl = document.getElementById("questionListEl");
 const logListEl = document.getElementById("logListEl");
 
 // Settings Tab
+const cxVideoSpeed = document.getElementById("cxVideoSpeed");
+const speedPresetButtons = Array.from(document.querySelectorAll(".speed-chip"));
 const cxAutoSubmit = document.getElementById("cxAutoSubmit");
 const cxAutoNext = document.getElementById("cxAutoNext");
 const cxOnlyAnswer = document.getElementById("cxOnlyAnswer");
@@ -182,6 +189,15 @@ const renderChips = () => {
   });
 };
 
+const findCxChapterParam = (name) => fullConfig.platformParams.cx.parts[0].params.find((p) => p.name === name);
+
+const renderSpeedChips = () => {
+  const current = clampPlaybackRate(cxVideoSpeed.value);
+  speedPresetButtons.forEach((btn) => {
+    btn.classList.toggle("is-active", Number(btn.dataset.speed) === current);
+  });
+};
+
 const syncConfigFromInputs = () => {
   fullConfig.queryApis[0] = {
     name: "AI",
@@ -194,6 +210,9 @@ const syncConfigFromInputs = () => {
   fullConfig.platformParams.cx.parts[0].params[1].value = cxAutoNext.checked;
   fullConfig.platformParams.cx.parts[0].params[2].value = cxOnlyAnswer.checked;
   fullConfig.platformParams.cx.parts[0].params[3].value = cxVideoQuiz.checked;
+  const speedParam = findCxChapterParam(VIDEO_SPEED_SETTING);
+  if (speedParam)
+    speedParam.value = clampPlaybackRate(cxVideoSpeed.value);
   fullConfig.platformParams.cx.parts[1].params[0].value = cxExamAutoSwitch.checked;
   fullConfig.platformParams.zhs.parts[0].params[0].value = zhsAutoSwitch.checked;
 
@@ -216,6 +235,7 @@ const applyConfigToInputs = () => {
   cxAutoNext.checked = Boolean(fullConfig.platformParams.cx.parts[0].params[1].value);
   cxOnlyAnswer.checked = Boolean(fullConfig.platformParams.cx.parts[0].params[2].value);
   cxVideoQuiz.checked = fullConfig.platformParams.cx.parts[0].params[3].value !== false;
+  cxVideoSpeed.value = String(clampPlaybackRate(findCxChapterParam(VIDEO_SPEED_SETTING)?.value ?? 1));
   cxExamAutoSwitch.checked = Boolean(fullConfig.platformParams.cx.parts[1].params[0].value);
   zhsAutoSwitch.checked = fullConfig.platformParams.zhs.parts[0].params[0].value !== false;
 
@@ -224,6 +244,7 @@ const applyConfigToInputs = () => {
   paramSimilarity.value = String(fullConfig.otherParams.params[2].value ?? 85);
 
   renderPresets();
+  renderSpeedChips();
 };
 
 const saveConfig = () => {
@@ -399,6 +420,20 @@ modelInput.addEventListener("input", () => {
   saveConfig();
   if (loadedModels.length)
     renderChips();
+});
+
+speedPresetButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    cxVideoSpeed.value = btn.dataset.speed;
+    saveConfig();
+    renderSpeedChips();
+  });
+});
+
+cxVideoSpeed.addEventListener("change", () => {
+  cxVideoSpeed.value = String(clampPlaybackRate(cxVideoSpeed.value));
+  saveConfig();
+  renderSpeedChips();
 });
 
 [
