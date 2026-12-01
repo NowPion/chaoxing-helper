@@ -6,12 +6,12 @@ const notify = () => {
 
 const questionStore = {
   questionList: [],
-  addQuestion(question) {
-    this.questionList.push(question);
+  addQuestion: (question) => {
+    questionStore.questionList.push(question);
     notify();
   },
-  clearQuestion() {
-    this.questionList = [];
+  clearQuestion: () => {
+    questionStore.questionList = [];
     notify();
   },
   notify

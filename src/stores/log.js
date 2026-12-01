@@ -7,19 +7,19 @@ const stripHtml = (msg) => String(msg ?? "").replace(/<[^>]+>/g, "").trim();
 
 const logStore = {
   logList: [],
-  addLog(message, type = "primary") {
-    this.logList.push({
+  addLog: (message, type = "primary") => {
+    logStore.logList.push({
       message: stripHtml(message),
       time: getDateTime(),
       type
     });
-    if (this.logList.length > MAX_LOGS) {
-      this.logList.splice(0, this.logList.length - MAX_LOGS);
+    if (logStore.logList.length > MAX_LOGS) {
+      logStore.logList.splice(0, logStore.logList.length - MAX_LOGS);
     }
     stateListeners.forEach((fn) => fn());
   },
-  clearLog() {
-    this.logList = [];
+  clearLog: () => {
+    logStore.logList = [];
     stateListeners.forEach((fn) => fn());
   }
 };

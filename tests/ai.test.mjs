@@ -3,6 +3,8 @@ import test from "node:test";
 import { resolveOpenAiEndpoints } from "../src/ai/endpoints.js";
 import { getAnswerValues, parseOpenAiResponse } from "../src/ai/parser.js";
 import { buildQuestionMessages, extractQuestionImageUrls } from "../src/ai/prompt.js";
+import { useLogStore } from "../src/stores/log.js";
+import { useQuestionStore } from "../src/stores/question.js";
 import { sanitizeDisplayHtml } from "../src/utils/dom.js";
 
 test("resolveOpenAiEndpoints normalizes base, /v1, and full chat URLs", () => {
@@ -100,4 +102,18 @@ test("sanitizeDisplayHtml escapes XSS and angle brackets while preserving safe i
   assert.ok(!out.includes("onerror="));
   assert.ok(!out.includes("javascript:alert"));
   assert.ok(out.includes('<img src="https://p.ananas.chaoxing.com/a.png"'));
+});
+
+test("logStore and questionStore methods remain safe when detached", () => {
+  const { addLog, clearLog } = useLogStore();
+  const { addQuestion, clearQuestion } = useQuestionStore();
+  clearLog();
+  clearQuestion();
+  const fakeHandler = { addLog, addQuestion };
+  fakeHandler.addLog("测试日志", "primary");
+  fakeHandler.addQuestion({ title: "测试题" });
+  assert.equal(useLogStore().logList.length, 1);
+  assert.equal(useQuestionStore().questionList.length, 1);
+  clearLog();
+  clearQuestion();
 });
