@@ -5,6 +5,10 @@ export const _GM_setValue = typeof GM_setValue !== "undefined" ? GM_setValue : u
 export const _GM_xmlhttpRequest = typeof GM_xmlhttpRequest !== "undefined" ? GM_xmlhttpRequest : undefined;
 export const _unsafeWindow = typeof unsafeWindow !== "undefined" ? unsafeWindow : (typeof window !== "undefined" ? window : globalThis);
 
+export const whenStorageReady = () => Promise.resolve();
+
+export const onExternalConfigChange = () => () => {};
+
 export const getScriptInfo = () => ({
   name: _GM_info?.script?.name || "chaoxing-helper",
   author: _GM_info?.script?.author || "NowPion",

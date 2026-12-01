@@ -27,46 +27,55 @@
 chaoxing-helper/
 ├── src/
 │   ├── main.js                      # 启动入口与 Shadow DOM 挂载
-│   ├── globals.js                   # @require 全局依赖访问封装
+│   ├── globals.js / globals.ext.js  # 油猴全局依赖 / 扩展本地打包依赖
 │   ├── userscript-header.txt        # 油猴脚本元数据头
-│   ├── gm/index.js                  # GM_* API 封装
-│   ├── ai/
-│   │   ├── endpoints.js             # OpenAI 兼容接口路径标准化
-│   │   ├── prompt.js                # 题型识别、课程上下文与多模态 Prompt 构造
-│   │   ├── parser.js                # JSON/推理标签清洗与选项映射解析
-│   │   ├── cache.js                 # 本地持久化 LRU 答案缓存
-│   │   └── client.js                # Magpie 请求、图片拉取、重试与连接测试
+│   ├── gm/
+│   │   ├── index.js                 # Tampermonkey GM_* 封装
+│   │   └── extension.js             # Chrome MV3 扩展桥接适配层
+│   ├── ai/                          # Magpie OpenAI 兼容客户端、识图、解析、重试、缓存
 │   ├── stores/                      # Pinia 状态管理（配置/日志/题目）
-│   ├── platforms/
-│   │   ├── base-handler.js          # 通用题型推断与 Levenshtein 相似度匹配
-│   │   ├── chaoxing/                # 超星字体解密、视频弹题、章节/作业/考试逻辑
-│   │   └── zhihuishu/               # 智慧树答题与 Hook 适配
+│   ├── platforms/                   # 超星学习通与知到智慧树核心逻辑
 │   ├── ui/                          # 悬浮窗、日志、答题配置、设置与教程组件
 │   ├── styles/layout.css            # Shadow DOM 面板样式
 │   ├── utils/                       # DOM 文本提取、HTML 安全转义、iframe 调度
 │   └── vendor/typr.js               # TTF/OTF 字形解析库
-├── scripts/build.mjs                # esbuild 打包脚本
+├── extension/                       # Chrome MV3 扩展源码（manifest / background / bridge / popup）
+├── assets/                          # Logo、扩展全套图标、离线字体映射表 table.json
+├── scripts/
+│   ├── build.mjs                    # 构建油猴脚本 → dist/chaoxing-helper.user.js
+│   └── build-ext.mjs                # 构建 Chrome 扩展 → dist-ext/
 ├── tests/ai.test.mjs                # 单元测试
-└── dist/chaoxing-helper.user.js     # 构建生成的油猴脚本产物
+├── dist/chaoxing-helper.user.js     # 油猴脚本产物
+└── dist-ext/                        # 可直接加载的 Chrome MV3 扩展目录
 ```
 
-## 构建与测试
+## 安装与使用
+
+### 方式一：Chrome 原生扩展（推荐，免油猴、完全离线）
+
+1. 在 Chrome 地址栏打开 `chrome://extensions/`
+2. 打开右上角 **开发者模式**
+3. 点击左上角 **加载已解压的扩展程序**，选择本项目的 `dist-ext` 文件夹
+4. 点击浏览器右上角的僵尸 Logo 图标打开 **Popup 配置面板**：
+   - **接口地址**：默认 `http://127.0.0.1:3425/v1/chat/completions`（本地 Docker Magpie）
+   - **Magpie Gateway Key**：填写你的 Gateway Key
+   - **作答模型**：点击 **拉取模型** 后点击模型标签选择
+   - 点击 **测试连接** 验证通过即可（配置自动同步至所有已打开的课程页）
+
+### 方式二：油猴脚本（Tampermonkey）
+
+1. 在 Chrome 安装 Tampermonkey 后，打开 `dist/chaoxing-helper.user.js`（或直接访问 GitHub Raw 链接）安装。
+2. 进入超星或智慧树课程页面，在悬浮窗 **「答题」** 标签页填写接口、密钥与模型即可。
+
+## 本地开发、构建与测试
 
 ```bash
 npm install
 npm test
-npm run build
+npm run build        # 仅构建油猴脚本 → dist/chaoxing-helper.user.js
+npm run build:ext    # 仅构建 Chrome 扩展 → dist-ext/
+npm run build:all    # 同时构建油猴脚本与 Chrome 扩展
 ```
-
-构建完成后，将生成的 `dist/chaoxing-helper.user.js` 安装或复制到 Tampermonkey 即可使用。
-
-## 配置本地 Magpie
-
-1. 确保本地 Docker `magpie` 容器已启动（默认监听 `3425` 端口）。
-2. 进入超星或智慧树课程页，打开悬浮窗 **「答题」** 标签页：
-   - **接口**：`http://127.0.0.1:3425/v1/chat/completions`
-   - **密钥**：填写你的 Magpie Gateway Key
-   - **模型**：点击 **「拉取模型」** 并选择模型，点击 **「测试连接」** 验证通过后刷新页面即可。
 
 ## License
 

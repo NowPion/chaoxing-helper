@@ -1,0 +1,69 @@
+{
+  "manifest_version": 3,
+  "name": "超星学习通｜知到智慧树网课助手 (Magpie AI)",
+  "short_name": "chaoxing-helper",
+  "version": "0.3.0",
+  "description": "超星学习通与知到智慧树网课辅助扩展，内置本地 Docker Magpie / OpenAI 兼容模型自动答题、图片识图与本地缓存。",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "chaoxing-helper - 本地 Magpie 模型配置",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*",
+    "https://*/*",
+    "http://*.chaoxing.com/*",
+    "http://*.edu.cn/*",
+    "http://*.zhihuishu.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.chaoxing.com/*",
+        "*://*.edu.cn/*",
+        "*://*.nbdlib.cn/*",
+        "*://*.hnsyu.net/*",
+        "*://*.gdhkmooc.com/*",
+        "*://*.zhihuishu.com/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
+      "run_at": "document_start",
+      "world": "ISOLATED"
+    },
+    {
+      "matches": [
+        "*://*.chaoxing.com/*",
+        "*://*.edu.cn/*",
+        "*://*.nbdlib.cn/*",
+        "*://*.hnsyu.net/*",
+        "*://*.gdhkmooc.com/*",
+        "*://*.zhihuishu.com/*"
+      ],
+      "js": [
+        "content-main.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ]
+}

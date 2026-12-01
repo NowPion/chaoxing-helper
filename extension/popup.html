@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>chaoxing-helper 配置</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="popup">
+      <header class="header">
+        <div class="brand">
+          <img src="icons/icon48.png" alt="logo" class="logo" />
+          <div>
+            <h1 class="title">chaoxing-helper</h1>
+            <p class="subtitle">本地 Magpie / OpenAI 兼容模型配置</p>
+          </div>
+        </div>
+        <span class="badge">v0.3.0</span>
+      </header>
+
+      <main class="form">
+        <label class="field">
+          <span class="label">接口地址</span>
+          <input id="apiUrl" type="text" placeholder="http://127.0.0.1:3425/v1/chat/completions" />
+        </label>
+
+        <label class="field">
+          <span class="label">Magpie Gateway Key</span>
+          <div class="input-row">
+            <input id="apiToken" type="password" placeholder="填写 Authorization Bearer Key" />
+            <button id="toggleToken" type="button" class="btn btn-ghost">显示</button>
+          </div>
+        </label>
+
+        <label class="field">
+          <span class="label">作答模型</span>
+          <div class="input-row">
+            <input id="apiModel" type="text" placeholder="点击右侧拉取模型或手动输入" />
+            <button id="fetchModelsBtn" type="button" class="btn btn-primary">拉取模型</button>
+          </div>
+        </label>
+
+        <div id="modelChips" class="chips" hidden></div>
+
+        <label class="checkbox-row">
+          <input id="enableVision" type="checkbox" checked />
+          <span>启用图片题多模态识图（非识图模型将自动降级纯文本）</span>
+        </label>
+
+        <div class="actions">
+          <button id="testBtn" type="button" class="btn btn-outline">测试连接</button>
+          <button id="clearCacheBtn" type="button" class="btn btn-outline">清空缓存 (0)</button>
+        </div>
+
+        <div id="statusMsg" class="status" hidden></div>
+      </main>
+
+      <footer class="footer">
+        配置自动同步至所有已打开的超星 / 智慧树课程标签页
+      </footer>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>

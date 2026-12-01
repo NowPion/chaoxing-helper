@@ -1,6 +1,7 @@
 import { ElementPlus, pinia, vue } from "./globals.js";
-import { _GM_getResourceText, _unsafeWindow } from "./gm/index.js";
+import { _GM_getResourceText, _unsafeWindow, onExternalConfigChange, whenStorageReady } from "./gm/index.js";
 import { hookError, hookWebpack } from "./platforms/zhihuishu/hooks.js";
+import { useConfigStore } from "./stores/config.js";
 import layoutCss from "./styles/layout.css";
 import { App } from "./ui/MainPanel.js";
 
@@ -35,14 +36,43 @@ const createShadowMountNode = () => {
 
 const mountApp = () => {
   const app = vue.createApp(App);
-  app.use(pinia.createPinia());
+  const piniaInstance = pinia.createPinia();
+  app.use(piniaInstance);
   app.use(ElementPlus);
   app.mount(createShadowMountNode());
+
+  onExternalConfigChange((serialized) => {
+    try {
+      const next = JSON.parse(serialized);
+      const nextApi = next?.queryApis?.[0];
+      if (!nextApi)
+        return;
+      const store = useConfigStore(piniaInstance);
+      const currentApi = store.queryApis?.[0];
+      if (!currentApi)
+        return;
+      if (typeof nextApi.url === "string" && currentApi.url !== nextApi.url)
+        currentApi.url = nextApi.url;
+      if (typeof nextApi.token === "string" && currentApi.token !== nextApi.token)
+        currentApi.token = nextApi.token;
+      if (typeof nextApi.model === "string" && currentApi.model !== nextApi.model)
+        currentApi.model = nextApi.model;
+      if (typeof nextApi.enableVision === "boolean" && currentApi.enableVision !== nextApi.enableVision)
+        currentApi.enableVision = nextApi.enableVision;
+    } catch {
+    }
+  });
 };
 
-const timer = setInterval(() => {
-  if (document.readyState !== COMPLETE_READY_STATE)
-    return;
-  clearInterval(timer);
-  mountApp();
-}, BOOTSTRAP_INTERVAL);
+const waitForDocumentComplete = () => new Promise((resolve) => {
+  if (document.readyState === COMPLETE_READY_STATE)
+    return resolve();
+  const timer = setInterval(() => {
+    if (document.readyState !== COMPLETE_READY_STATE)
+      return;
+    clearInterval(timer);
+    resolve();
+  }, BOOTSTRAP_INTERVAL);
+});
+
+Promise.all([waitForDocumentComplete(), whenStorageReady()]).then(mountApp);
