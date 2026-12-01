@@ -10,7 +10,7 @@ const FREE_PROVIDER_PRESETS = [
     id: "zhipu",
     label: "智谱 GLM（免费）",
     url: "https://open.bigmodel.cn/api/paas/v4",
-    model: "glm-4.7-flash",
+    model: "glm-5.3-flash",
     docsUrl: "https://open.bigmodel.cn/apikey/platform"
   },
   {
