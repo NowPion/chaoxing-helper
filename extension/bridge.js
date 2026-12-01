@@ -5,56 +5,133 @@
   const STORAGE_KEYS = ["config", "globalConfig", "local_ai_answer_cache_v1"];
   const pendingRetryResponses = new Map();
   let retrySeq = 0;
+  let tornDown = false;
+
+  const isContextValid = () => {
+    if (tornDown)
+      return false;
+    try {
+      return Boolean(chrome?.runtime?.id);
+    } catch {
+      return false;
+    }
+  };
+
+  const teardown = () => {
+    if (tornDown)
+      return;
+    tornDown = true;
+    window.removeEventListener(TO_BRIDGE_EVENT, handleBridgeEvent);
+    pendingRetryResponses.clear();
+  };
 
   const sendToMain = (detail) => {
     window.dispatchEvent(new CustomEvent(TO_MAIN_EVENT, { detail }));
   };
 
   const pushInitialStorage = () => {
-    chrome.storage.local.get(STORAGE_KEYS, (items) => {
-      if (chrome.runtime.lastError)
-        return;
-      sendToMain({ type: "storage-init", items: items || {} });
-    });
+    if (!isContextValid())
+      return teardown();
+    try {
+      chrome.storage.local.get(STORAGE_KEYS, (items) => {
+        if (!isContextValid() || chrome.runtime.lastError)
+          return;
+        sendToMain({ type: "storage-init", items: items || {} });
+      });
+    } catch {
+      teardown();
+    }
   };
 
-  chrome.storage.onChanged.addListener((changes, areaName) => {
-    if (areaName !== "local")
+  const safeSendMessage = (payload, onSuccess, onInvalid) => {
+    if (!isContextValid()) {
+      teardown();
+      onInvalid?.("扩展已重新加载，请刷新当前课程页面");
       return;
-    const updated = {};
-    let hasRelevant = false;
-    for (const key of STORAGE_KEYS) {
-      if (Object.prototype.hasOwnProperty.call(changes, key)) {
-        updated[key] = changes[key].newValue;
-        hasRelevant = true;
-      }
     }
-    if (hasRelevant) {
-      sendToMain({ type: "storage-sync", items: updated });
-    }
-  });
-
-  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-    if (message?.type === "retry-failed") {
-      const requestId = `retry_${Date.now()}_${++retrySeq}`;
-      pendingRetryResponses.set(requestId, sendResponse);
-      sendToMain({ type: "retry-failed", requestId });
-      setTimeout(() => {
-        const responder = pendingRetryResponses.get(requestId);
-        if (responder) {
-          pendingRetryResponses.delete(requestId);
-          responder({ total: 0, succeeded: 0, timedOut: true });
+    try {
+      chrome.runtime.sendMessage(payload, (response) => {
+        if (!isContextValid()) {
+          teardown();
+          onInvalid?.("扩展已重新加载，请刷新当前课程页面");
+          return;
         }
-      }, 12e4);
-      return true;
+        if (chrome.runtime.lastError) {
+          onInvalid?.(chrome.runtime.lastError.message);
+          return;
+        }
+        onSuccess?.(response);
+      });
+    } catch {
+      teardown();
+      onInvalid?.("扩展已重新加载，请刷新当前课程页面");
     }
-    return false;
-  });
+  };
 
-  window.addEventListener(TO_BRIDGE_EVENT, (event) => {
+  try {
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (!isContextValid())
+        return teardown();
+      if (areaName !== "local")
+        return;
+      const updated = {};
+      let hasRelevant = false;
+      for (const key of STORAGE_KEYS) {
+        if (Object.prototype.hasOwnProperty.call(changes, key)) {
+          updated[key] = changes[key].newValue;
+          hasRelevant = true;
+        }
+      }
+      if (hasRelevant) {
+        sendToMain({ type: "storage-sync", items: updated });
+      }
+    });
+
+    chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+      if (!isContextValid()) {
+        teardown();
+        return false;
+      }
+      if (message?.type === "retry-failed") {
+        const requestId = `retry_${Date.now()}_${++retrySeq}`;
+        pendingRetryResponses.set(requestId, sendResponse);
+        sendToMain({ type: "retry-failed", requestId });
+        setTimeout(() => {
+          const responder = pendingRetryResponses.get(requestId);
+          if (responder) {
+            pendingRetryResponses.delete(requestId);
+            try {
+              responder({ total: 0, succeeded: 0, timedOut: true });
+            } catch {
+            }
+          }
+        }, 12e4);
+        return true;
+      }
+      return false;
+    });
+  } catch {
+    teardown();
+    return;
+  }
+
+  function handleBridgeEvent(event) {
     const detail = event?.detail;
     if (!detail || typeof detail !== "object")
       return;
+
+    if (!isContextValid()) {
+      teardown();
+      if (detail.type === "http-request") {
+        sendToMain({
+          type: "http-response",
+          id: detail.id,
+          outcome: "error",
+          error: "扩展已重新加载，请刷新当前课程页面"
+        });
+      }
+      return;
+    }
 
     if (detail.type === "storage-init-request") {
       pushInitialStorage();
@@ -63,15 +140,17 @@
 
     if (detail.type === "storage-set") {
       if (typeof detail.key === "string") {
-        chrome.storage.local.set({ [detail.key]: detail.value });
+        try {
+          chrome.storage.local.set({ [detail.key]: detail.value });
+        } catch {
+          teardown();
+        }
       }
       return;
     }
 
     if (detail.type === "tab-state-update") {
-      chrome.runtime.sendMessage({ type: "tab-state-update", state: detail.state }, () => {
-        void chrome.runtime.lastError;
-      });
+      safeSendMessage({ type: "tab-state-update", state: detail.state });
       return;
     }
 
@@ -79,44 +158,50 @@
       const responder = pendingRetryResponses.get(detail.requestId);
       if (responder) {
         pendingRetryResponses.delete(detail.requestId);
-        responder({ total: detail.total || 0, succeeded: detail.succeeded || 0 });
+        try {
+          responder({ total: detail.total || 0, succeeded: detail.succeeded || 0 });
+        } catch {
+        }
       }
       return;
     }
 
     if (detail.type === "http-request") {
-      chrome.runtime.sendMessage({
-        type: "http-request",
-        id: detail.id,
-        url: detail.url,
-        method: detail.method,
-        headers: detail.headers,
-        data: detail.data,
-        timeout: detail.timeout,
-        responseType: detail.responseType
-      }, (response) => {
-        if (chrome.runtime.lastError) {
+      safeSendMessage(
+        {
+          type: "http-request",
+          id: detail.id,
+          url: detail.url,
+          method: detail.method,
+          headers: detail.headers,
+          data: detail.data,
+          timeout: detail.timeout,
+          responseType: detail.responseType
+        },
+        (response) => {
+          sendToMain({
+            type: "http-response",
+            id: detail.id,
+            ...(response || { outcome: "error", error: "Empty response from background worker" })
+          });
+        },
+        (errMsg) => {
           sendToMain({
             type: "http-response",
             id: detail.id,
             outcome: "error",
-            error: chrome.runtime.lastError.message
+            error: errMsg
           });
-          return;
         }
-        sendToMain({
-          type: "http-response",
-          id: detail.id,
-          ...(response || { outcome: "error", error: "Empty response from background worker" })
-        });
-      });
+      );
       return;
     }
 
     if (detail.type === "http-abort") {
-      chrome.runtime.sendMessage({ type: "http-abort", id: detail.id });
+      safeSendMessage({ type: "http-abort", id: detail.id });
     }
-  });
+  }
 
+  window.addEventListener(TO_BRIDGE_EVENT, handleBridgeEvent);
   pushInitialStorage();
 })();
