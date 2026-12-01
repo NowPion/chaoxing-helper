@@ -10,7 +10,6 @@
   <img src="https://img.shields.io/badge/Bundler-esbuild-FFCF00?logo=esbuild&logoColor=black" alt="esbuild" />
   <img src="https://img.shields.io/badge/AI-OpenAI%20Compatible-2D6A4F?logo=openai&logoColor=white" alt="OpenAI Compatible" />
   <img src="https://img.shields.io/badge/License-MIT-1F7A4C" alt="MIT License" />
-  <img src="https://img.shields.io/github/stars/NowPion/chaoxing-helper?style=flat&color=2D6A4F" alt="GitHub stars" />
 </p>
 
 <p align="center">
