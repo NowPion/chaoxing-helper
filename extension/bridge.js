@@ -2,6 +2,10 @@
 import { createDockController } from "./dock.js";
 
 (() => {
+  if (window.__CX_HELPER_BRIDGE_READY__)
+    return;
+  window.__CX_HELPER_BRIDGE_READY__ = true;
+
   const TO_BRIDGE_EVENT = "cx-helper:to-bridge";
   const TO_MAIN_EVENT = "cx-helper:to-main";
   const STORAGE_KEYS = ["config", "globalConfig", "local_ai_answer_cache_v1"];
@@ -97,6 +101,16 @@ import { createDockController } from "./dock.js";
     chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       if (!isContextValid()) {
         teardown();
+        return false;
+      }
+      if (message?.type === "toggle-dock" && window === window.top) {
+        dock?.toggle();
+        sendResponse({ ok: true });
+        return false;
+      }
+      if (message?.type === "expand-dock" && window === window.top) {
+        dock?.expand();
+        sendResponse({ ok: true });
         return false;
       }
       if (message?.type === "retry-failed") {

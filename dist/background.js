@@ -16,6 +16,35 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   chrome.storage.session?.remove(`${TAB_STATE_PREFIX}${tabId}`);
 });
 
+chrome.action.onClicked.addListener(async (tab) => {
+  const tabId = tab?.id;
+  if (tabId === undefined)
+    return;
+
+  const toggled = await new Promise((resolve) => {
+    chrome.tabs.sendMessage(tabId, { type: "toggle-dock" }, { frameId: 0 }, (res) => {
+      if (chrome.runtime.lastError || !res?.ok) {
+        resolve(false);
+        return;
+      }
+      resolve(true);
+    });
+  });
+
+  if (toggled)
+    return;
+
+  try {
+    await chrome.storage.local.set({ ui_dock_minimized: false });
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      files: ["bridge.js"]
+    });
+  } catch {
+    chrome.tabs.create({ url: chrome.runtime.getURL("popup.html") });
+  }
+});
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message !== "object")
     return false;

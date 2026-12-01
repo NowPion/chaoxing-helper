@@ -4,14 +4,14 @@ const DOCK_MINIMIZED_KEY = "ui_dock_minimized";
 const DOCK_MESSAGE_SOURCE = "cx-helper-dock";
 const DEFAULT_FRAME_HEIGHT = 500;
 const MIN_FRAME_HEIGHT = 260;
-const VIEWPORT_MARGIN = 28;
+const VIEWPORT_MARGIN = 16;
 
 const DOCK_STYLES = `
   :host {
     all: initial;
     position: fixed !important;
-    top: 14px !important;
-    right: 14px !important;
+    top: 8px !important;
+    right: 8px !important;
     z-index: 2147483647 !important;
     display: block !important;
     pointer-events: none !important;
@@ -21,8 +21,8 @@ const DOCK_STYLES = `
   .dock-panel {
     pointer-events: auto;
     width: 400px;
-    max-width: calc(100vw - 28px);
-    max-height: calc(100vh - 28px);
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
     border-radius: 14px;
     overflow: hidden;
     background: #f5f7f4;
@@ -39,7 +39,7 @@ const DOCK_STYLES = `
     display: block;
     width: 100%;
     height: ${DEFAULT_FRAME_HEIGHT}px;
-    max-height: calc(100vh - 28px);
+    max-height: calc(100vh - 16px);
     border: 0;
     background: #f5f7f4;
   }
@@ -134,6 +134,8 @@ const DOCK_STYLES = `
 export function createDockController({ isContextValid }) {
   if (window !== window.top) {
     return {
+      toggle: () => {},
+      expand: () => {},
       updateState: () => {},
       syncStorageChange: () => {},
       destroy: () => {}
@@ -230,6 +232,7 @@ export function createDockController({ isContextValid }) {
 
     host = document.createElement("div");
     host.id = DOCK_HOST_ID;
+    host.style.cssText = "position:fixed!important;top:8px!important;right:8px!important;z-index:2147483647!important;display:block!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;pointer-events:none!important;";
     const shadow = host.attachShadow({ mode: "closed" });
 
     const styleEl = document.createElement("style");
@@ -299,6 +302,22 @@ export function createDockController({ isContextValid }) {
   }
 
   return {
+    toggle() {
+      if (destroyed)
+        return;
+      if (!host)
+        mountDom();
+      setMinimized(!minimized, true);
+    },
+
+    expand() {
+      if (destroyed)
+        return;
+      if (!host)
+        mountDom();
+      setMinimized(false, true);
+    },
+
     updateState(state) {
       if (destroyed || !fabDotEl || !fabBadgeEl)
         return;

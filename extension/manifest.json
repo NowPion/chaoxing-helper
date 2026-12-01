@@ -11,8 +11,7 @@
     "128": "icons/icon128.png"
   },
   "action": {
-    "default_title": "chaoxing-helper - AI 模型配置",
-    "default_popup": "popup.html",
+    "default_title": "chaoxing-helper（点击展开 / 缩小）",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",
@@ -21,7 +20,9 @@
     }
   },
   "permissions": [
-    "storage"
+    "storage",
+    "activeTab",
+    "scripting"
   ],
   "host_permissions": [
     "http://127.0.0.1/*",
@@ -78,12 +79,7 @@
         "icons/icon128.png"
       ],
       "matches": [
-        "*://*.chaoxing.com/*",
-        "*://*.edu.cn/*",
-        "*://*.nbdlib.cn/*",
-        "*://*.hnsyu.net/*",
-        "*://*.gdhkmooc.com/*",
-        "*://*.zhihuishu.com/*"
+        "<all_urls>"
       ]
     }
   ]
