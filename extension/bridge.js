@@ -1,4 +1,6 @@
-// ISOLATED world bridge script: connects MAIN world content script with chrome.storage & Service Worker
+// ISOLATED world bridge script: connects MAIN world content script with chrome.storage, Service Worker & docked UI
+import { createDockController } from "./dock.js";
+
 (() => {
   const TO_BRIDGE_EVENT = "cx-helper:to-bridge";
   const TO_MAIN_EVENT = "cx-helper:to-main";
@@ -6,6 +8,7 @@
   const pendingRetryResponses = new Map();
   let retrySeq = 0;
   let tornDown = false;
+  let dock = null;
 
   const isContextValid = () => {
     if (tornDown)
@@ -23,7 +26,10 @@
     tornDown = true;
     window.removeEventListener(TO_BRIDGE_EVENT, handleBridgeEvent);
     pendingRetryResponses.clear();
+    dock?.destroy();
   };
+
+  dock = createDockController({ isContextValid });
 
   const sendToMain = (detail) => {
     window.dispatchEvent(new CustomEvent(TO_MAIN_EVENT, { detail }));
@@ -85,6 +91,7 @@
       if (hasRelevant) {
         sendToMain({ type: "storage-sync", items: updated });
       }
+      dock?.syncStorageChange(changes);
     });
 
     chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -150,6 +157,7 @@
     }
 
     if (detail.type === "tab-state-update") {
+      dock?.updateState(detail.state);
       safeSendMessage({ type: "tab-state-update", state: detail.state });
       return;
     }

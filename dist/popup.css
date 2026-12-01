@@ -36,6 +36,12 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+body.is-dock {
+  width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
 .popup {
   display: flex;
   flex-direction: column;
@@ -60,6 +66,7 @@ body {
 .logo-wrap {
   width: 36px;
   height: 36px;
+  padding: 0;
   border-radius: 10px;
   background: var(--brand-soft);
   border: 1px solid var(--brand-border);
@@ -67,6 +74,23 @@ body {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  cursor: default;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+}
+
+.logo-wrap.is-collapsible {
+  cursor: pointer;
+}
+
+.logo-wrap.is-collapsible:hover {
+  border-color: var(--brand);
+  background: #d8ece1;
+  transform: scale(1.04);
+  box-shadow: 0 2px 8px rgba(45, 106, 79, 0.16);
+}
+
+.logo-wrap.is-collapsible:active {
+  transform: scale(0.95);
 }
 
 .logo {
@@ -129,13 +153,62 @@ body {
   box-shadow: 0 0 0 3px rgba(201, 59, 75, 0.16);
 }
 
+.header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 .save-pill {
   font-size: 11px;
   font-weight: 500;
   color: var(--ok);
   background: var(--ok-bg);
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 999px;
+  white-space: nowrap;
+}
+
+.github-star-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--brand-border);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.github-star-btn .gh-icon {
+  color: var(--ink);
+  transition: color 0.15s;
+}
+
+.github-star-btn .star-icon {
+  color: #d97706;
+  transition: color 0.15s;
+}
+
+.github-star-btn:hover {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+.github-star-btn:hover .gh-icon {
+  color: #fff;
+}
+
+.github-star-btn:hover .star-icon {
+  color: #fde68a;
 }
 
 /* Segmented Tabs */
@@ -787,74 +860,4 @@ input::placeholder {
   border: 1px solid var(--border);
   color: var(--ink);
   font-size: 10px;
-}
-
-/* Footer */
-.footer {
-  padding: 9px 15px 11px;
-  background: var(--bg-surface);
-  border-top: 1px solid var(--border);
-}
-
-.github-link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  text-decoration: none;
-  color: var(--ink-secondary);
-  transition: color 0.15s;
-}
-
-.github-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  font-size: 11px;
-}
-
-.github-meta svg {
-  flex-shrink: 0;
-  color: var(--ink);
-}
-
-.github-url {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.star-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: var(--brand-soft);
-  border: 1px solid var(--brand-border);
-  color: var(--brand);
-  font-size: 11px;
-  font-weight: 600;
-  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
-}
-
-.star-cta svg {
-  color: #d97706;
-  transition: color 0.15s;
-}
-
-.github-link:hover .github-meta {
-  color: var(--ink);
-}
-
-.github-link:hover .star-cta {
-  background: var(--brand);
-  border-color: var(--brand);
-  color: #fff;
-}
-
-.github-link:hover .star-cta svg {
-  color: #fde68a;
 }

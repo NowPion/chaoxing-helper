@@ -9,6 +9,8 @@ import {
 const CONFIG_KEY = "config";
 const LEGACY_CONFIG_KEY = "globalConfig";
 const CACHE_KEY = "local_ai_answer_cache_v1";
+const DOCK_MESSAGE_SOURCE = "cx-helper-dock";
+const isDockMode = new URLSearchParams(window.location.search).get("mode") === "dock";
 
 const FREE_PROVIDER_PRESETS = [
   {
@@ -56,6 +58,8 @@ const FREE_PROVIDER_PRESETS = [
 ];
 
 // Header & Tabs
+const popupRoot = document.querySelector(".popup");
+const brandToggleBtn = document.getElementById("brandToggleBtn");
 const liveDot = document.getElementById("liveDot");
 const liveStateText = document.getElementById("liveStateText");
 const savePill = document.getElementById("savePill");
@@ -101,9 +105,38 @@ const paramSubmitRate = document.getElementById("paramSubmitRate");
 const paramSimilarity = document.getElementById("paramSimilarity");
 
 let fullConfig = createDefaultConfig();
+let lastSavedSerialized = "";
 let loadedModels = [];
 let activeTabId = null;
 let savePillTimer = null;
+
+const postDockHeight = () => {
+  if (!isDockMode || !popupRoot)
+    return;
+  const height = Math.ceil(popupRoot.getBoundingClientRect().height);
+  if (height > 0) {
+    window.parent.postMessage({ source: DOCK_MESSAGE_SOURCE, type: "resize", height }, "*");
+  }
+};
+
+if (isDockMode) {
+  document.body.classList.add("is-dock");
+  brandToggleBtn.classList.add("is-collapsible");
+  brandToggleBtn.title = "点击图标缩小";
+  brandToggleBtn.setAttribute("aria-label", "点击图标缩小");
+  brandToggleBtn.addEventListener("click", () => {
+    window.parent.postMessage({ source: DOCK_MESSAGE_SOURCE, type: "minimize" }, "*");
+  });
+  if (typeof ResizeObserver === "function" && popupRoot) {
+    const ro = new ResizeObserver(() => postDockHeight());
+    ro.observe(popupRoot);
+  }
+  window.addEventListener("message", (event) => {
+    if (event.data?.source === DOCK_MESSAGE_SOURCE && event.data?.type === "measure") {
+      postDockHeight();
+    }
+  });
+}
 
 const flashSaved = () => {
   savePill.hidden = false;
@@ -119,6 +152,7 @@ const setActiveTab = (name) => {
   panels.forEach((panel) => {
     panel.hidden = panel.dataset.panel !== name;
   });
+  postDockHeight();
 };
 
 tabButtons.forEach((btn) => {
@@ -250,6 +284,7 @@ const applyConfigToInputs = () => {
 const saveConfig = () => {
   syncConfigFromInputs();
   const serialized = JSON.stringify(fullConfig);
+  lastSavedSerialized = serialized;
   chrome.storage.local.set({
     [CONFIG_KEY]: serialized,
     [LEGACY_CONFIG_KEY]: serialized
@@ -374,12 +409,14 @@ const renderTabState = (state) => {
 };
 
 const pollActiveTabState = () => {
-  if (activeTabId === null)
+  if (!isDockMode && activeTabId === null)
     return;
-  chrome.runtime.sendMessage({ type: "get-tab-state", tabId: activeTabId }, (res) => {
+  const payload = isDockMode ? { type: "get-tab-state" } : { type: "get-tab-state", tabId: activeTabId };
+  chrome.runtime.sendMessage(payload, (res) => {
     if (chrome.runtime.lastError)
       return;
     renderTabState(res?.state || null);
+    postDockHeight();
   });
 };
 
@@ -389,19 +426,44 @@ const loadInitialState = () => {
     if (typeof raw === "string" && raw) {
       try {
         fullConfig = migrateConfig(JSON.parse(raw), createDefaultConfig());
+        lastSavedSerialized = JSON.stringify(fullConfig);
       } catch {
         fullConfig = createDefaultConfig();
       }
     }
     applyConfigToInputs();
+    postDockHeight();
   });
   refreshCacheCount();
 
-  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-    activeTabId = tabs?.[0]?.id ?? null;
+  if (isDockMode) {
     pollActiveTabState();
-  });
+  } else {
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      activeTabId = tabs?.[0]?.id ?? null;
+      pollActiveTabState();
+    });
+  }
 };
+
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== "local")
+    return;
+  if (Object.prototype.hasOwnProperty.call(changes, CONFIG_KEY)) {
+    const raw = changes[CONFIG_KEY].newValue;
+    if (typeof raw === "string" && raw && raw !== lastSavedSerialized) {
+      try {
+        fullConfig = migrateConfig(JSON.parse(raw), createDefaultConfig());
+        lastSavedSerialized = JSON.stringify(fullConfig);
+        applyConfigToInputs();
+      } catch {
+      }
+    }
+  }
+  if (Object.prototype.hasOwnProperty.call(changes, CACHE_KEY)) {
+    refreshCacheCount();
+  }
+});
 
 toggleTokenBtn.addEventListener("click", () => {
   const showing = tokenInput.type === "text";
@@ -555,12 +617,13 @@ clearCacheBtn.addEventListener("click", () => {
 });
 
 retryFailedBtn.addEventListener("click", () => {
-  if (activeTabId === null)
+  if (!isDockMode && activeTabId === null)
     return;
   retryFailedBtn.disabled = true;
   showStatus(retryStatusMsg, "正在向当前页面发起失败题重试…");
-  chrome.tabs.sendMessage(activeTabId, { type: "retry-failed" }, (res) => {
-    if (chrome.runtime.lastError) {
+  const payload = isDockMode ? { type: "retry-failed-tab" } : { type: "retry-failed-tab", tabId: activeTabId };
+  chrome.runtime.sendMessage(payload, (res) => {
+    if (chrome.runtime.lastError || !res?.ok) {
       showStatus(retryStatusMsg, "当前页面未响应，请刷新课程页后重试", true);
       pollActiveTabState();
       return;

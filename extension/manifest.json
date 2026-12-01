@@ -65,5 +65,26 @@
       "run_at": "document_start",
       "world": "MAIN"
     }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "popup.html",
+        "popup.css",
+        "popup.js",
+        "icons/icon16.png",
+        "icons/icon32.png",
+        "icons/icon48.png",
+        "icons/icon128.png"
+      ],
+      "matches": [
+        "*://*.chaoxing.com/*",
+        "*://*.edu.cn/*",
+        "*://*.nbdlib.cn/*",
+        "*://*.hnsyu.net/*",
+        "*://*.gdhkmooc.com/*",
+        "*://*.zhihuishu.com/*"
+      ]
+    }
   ]
 }

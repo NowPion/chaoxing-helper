@@ -12,12 +12,23 @@ const iconsOutDir = path.join(outDir, "icons");
 fs.rmSync(outDir, { recursive: true, force: true });
 fs.mkdirSync(iconsOutDir, { recursive: true });
 
-for (const file of ["manifest.json", "background.js", "bridge.js", "popup.html", "popup.css"]) {
+for (const file of ["manifest.json", "background.js", "popup.html", "popup.css"]) {
   fs.copyFileSync(path.join(extSrcDir, file), path.join(outDir, file));
 }
 for (const icon of ["icon16.png", "icon32.png", "icon48.png", "icon128.png"]) {
   fs.copyFileSync(path.join(rootDir, "assets/icons", icon), path.join(iconsOutDir, icon));
 }
+
+await build({
+  entryPoints: [path.join(extSrcDir, "bridge.js")],
+  bundle: true,
+  format: "iife",
+  platform: "browser",
+  target: ["chrome110"],
+  outfile: path.join(outDir, "bridge.js"),
+  charset: "utf8",
+  minify: true
+});
 
 await build({
   entryPoints: [path.join(extSrcDir, "popup.js")],

@@ -44,13 +44,29 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === "get-tab-state") {
-    const tabId = message.tabId;
+    const tabId = message.tabId ?? sender.tab?.id;
     if (tabId === undefined) {
       sendResponse({ state: null });
       return false;
     }
     chrome.storage.session?.get([`${TAB_STATE_PREFIX}${tabId}`], (items) => {
       sendResponse({ state: items?.[`${TAB_STATE_PREFIX}${tabId}`] || null });
+    });
+    return true;
+  }
+
+  if (message.type === "retry-failed-tab") {
+    const tabId = message.tabId ?? sender.tab?.id;
+    if (tabId === undefined) {
+      sendResponse({ ok: false, error: "no_tab" });
+      return false;
+    }
+    chrome.tabs.sendMessage(tabId, { type: "retry-failed" }, (res) => {
+      if (chrome.runtime.lastError) {
+        sendResponse({ ok: false, error: chrome.runtime.lastError.message });
+        return;
+      }
+      sendResponse({ ok: true, ...(res || {}) });
     });
     return true;
   }
