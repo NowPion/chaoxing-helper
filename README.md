@@ -5,6 +5,15 @@
 <h1 align="center">chaoxing-helper</h1>
 
 <p align="center">
+  <img src="https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white" alt="Chrome Manifest V3" />
+  <img src="https://img.shields.io/badge/JavaScript-ESM-F7DF1E?logo=javascript&logoColor=black" alt="JavaScript" />
+  <img src="https://img.shields.io/badge/Bundler-esbuild-FFCF00?logo=esbuild&logoColor=black" alt="esbuild" />
+  <img src="https://img.shields.io/badge/AI-OpenAI%20Compatible-2D6A4F?logo=openai&logoColor=white" alt="OpenAI Compatible" />
+  <img src="https://img.shields.io/badge/License-MIT-1F7A4C" alt="MIT License" />
+  <img src="https://img.shields.io/github/stars/NowPion/chaoxing-helper?style=flat&color=2D6A4F" alt="GitHub stars" />
+</p>
+
+<p align="center">
   <strong>超星学习通 / 知到智慧树 Chrome 扩展（Manifest V3）</strong><br />
   集 <strong>自动刷课</strong> · <strong>视频加速</strong> · <strong>自动答题</strong> · <strong>自动考试</strong> 于一体，无页面悬浮框、后台静默运行，支持接入任意免费或自定义 OpenAI 兼容 AI 模型。
 </p>
