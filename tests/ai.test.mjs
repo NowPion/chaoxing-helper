@@ -22,6 +22,14 @@ test("resolveOpenAiEndpoints normalizes base, /v1, and full chat URLs", () => {
     chatUrl: "https://api.openai.com/v1/chat/completions",
     modelsUrl: "https://api.openai.com/v1/models"
   });
+  assert.deepEqual(resolveOpenAiEndpoints("https://open.bigmodel.cn/api/paas/v4"), {
+    chatUrl: "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+    modelsUrl: "https://open.bigmodel.cn/api/paas/v4/models"
+  });
+  assert.deepEqual(resolveOpenAiEndpoints("https://generativelanguage.googleapis.com/v1beta/openai"), {
+    chatUrl: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+    modelsUrl: "https://generativelanguage.googleapis.com/v1beta/openai/models"
+  });
 });
 
 test("parseOpenAiResponse strips <think> tags, code fences, and maps choice letters to option text", () => {

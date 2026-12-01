@@ -29,7 +29,7 @@ export const resolveOpenAiEndpoints = (rawUrl) => {
   if (/\/chat\/completions$/i.test(cleanPath)) {
     chatPath = cleanPath;
     modelsPath = cleanPath.replace(/\/chat\/completions$/i, "/models");
-  } else if (/\/v1$/i.test(cleanPath)) {
+  } else if (/(?:\/v\d+(?:alpha|beta)?|\/openai)$/i.test(cleanPath)) {
     chatPath = `${cleanPath}/chat/completions`;
     modelsPath = `${cleanPath}/models`;
   } else {

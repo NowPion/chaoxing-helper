@@ -10,105 +10,171 @@
     <div class="popup">
       <header class="header">
         <div class="brand">
-          <img src="icons/icon48.png" alt="logo" class="logo" />
-          <div>
-            <h1 class="title">chaoxing-helper</h1>
-            <p class="subtitle">后台静默运行 · OpenAI 兼容模型</p>
+          <div class="logo-wrap">
+            <img src="icons/icon48.png" alt="logo" class="logo" />
+          </div>
+          <div class="brand-text">
+            <div class="title-row">
+              <h1 class="title">chaoxing-helper</h1>
+              <span class="version">v0.3.0</span>
+            </div>
+            <div class="live-meta">
+              <span id="liveDot" class="live-dot"></span>
+              <span id="liveStateText">后台静默待机</span>
+            </div>
           </div>
         </div>
-        <span class="badge">v0.3.0</span>
+        <span id="savePill" class="save-pill" hidden>已保存</span>
       </header>
 
-      <nav class="tabs" role="tablist">
-        <button type="button" class="tab is-active" data-tab="ai" role="tab">模型配置</button>
-        <button type="button" class="tab" data-tab="status" role="tab">
-          答题状态 <span id="statusTabCount" class="tab-pill" hidden>0</span>
-        </button>
-        <button type="button" class="tab" data-tab="settings" role="tab">运行设置</button>
-      </nav>
+      <div class="tabs-wrap">
+        <nav class="tabs" role="tablist">
+          <button type="button" class="tab is-active" data-tab="ai" role="tab">模型配置</button>
+          <button type="button" class="tab" data-tab="status" role="tab">
+            <span>答题状态</span>
+            <span id="statusTabCount" class="tab-pill" hidden>0</span>
+          </button>
+          <button type="button" class="tab" data-tab="settings" role="tab">运行设置</button>
+        </nav>
+      </div>
 
-      <!-- Tab 1: AI 模型配置 -->
+      <!-- Tab 1: 模型配置 -->
       <section class="panel" data-panel="ai">
-        <label class="field">
-          <span class="label">接口地址</span>
-          <input id="apiUrl" type="text" placeholder="如 http://127.0.0.1:11434/v1 或 https://api.openai.com/v1" />
-        </label>
-
-        <label class="field">
-          <span class="label">API Key</span>
-          <div class="input-row">
-            <input id="apiToken" type="password" placeholder="填写 Authorization Bearer Key（可选）" />
-            <button id="toggleToken" type="button" class="btn btn-ghost">显示</button>
+        <div class="preset-block">
+          <div class="preset-head">
+            <span class="section-label">免费平台快速填入</span>
+            <a id="presetDocsLink" class="docs-link" href="https://open.bigmodel.cn/" target="_blank" rel="noreferrer" hidden>获取免费 Key</a>
           </div>
-        </label>
+          <div id="presetList" class="preset-chips"></div>
+        </div>
 
-        <label class="field">
-          <span class="label">作答模型</span>
-          <div class="input-row">
-            <input id="apiModel" type="text" placeholder="点击右侧拉取模型或手动输入" />
-            <button id="fetchModelsBtn" type="button" class="btn btn-primary">拉取模型</button>
+        <div class="card-block">
+          <label class="field">
+            <span class="label">接口地址</span>
+            <input id="apiUrl" type="text" placeholder="如 https://open.bigmodel.cn/api/paas/v4" />
+          </label>
+
+          <label class="field">
+            <span class="label">API Key</span>
+            <div class="input-icon-wrap">
+              <input id="apiToken" type="password" placeholder="粘贴 API Key（本地免鉴权可留空）" />
+              <button id="toggleToken" type="button" class="icon-btn" title="显示或隐藏密钥" aria-label="显示或隐藏密钥">
+                <svg id="eyeIcon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </button>
+            </div>
+          </label>
+
+          <label class="field">
+            <span class="label">作答模型</span>
+            <div class="input-row">
+              <input id="apiModel" type="text" placeholder="输入模型 ID 或拉取列表" />
+              <button id="fetchModelsBtn" type="button" class="btn btn-soft">拉取模型</button>
+            </div>
+          </label>
+
+          <div id="modelChips" class="chips" hidden></div>
+        </div>
+
+        <div class="card-block compact-row">
+          <div class="switch-copy">
+            <span class="switch-title">图片题多模态识图</span>
+            <span class="switch-desc">自动提取题目图片识图，不支持时自动降级文本</span>
           </div>
-        </label>
-
-        <div id="modelChips" class="chips" hidden></div>
-
-        <label class="checkbox-row">
-          <input id="enableVision" type="checkbox" checked />
-          <span>启用图片题多模态识图（非识图模型将自动降级纯文本）</span>
-        </label>
+          <label class="switch">
+            <input id="enableVision" type="checkbox" checked />
+            <span class="switch-track"></span>
+          </label>
+        </div>
 
         <div class="actions">
-          <button id="testBtn" type="button" class="btn btn-outline">测试连接</button>
-          <button id="clearCacheBtn" type="button" class="btn btn-outline">清空缓存 (0)</button>
+          <button id="testBtn" type="button" class="btn btn-primary">测试连接</button>
+          <button id="clearCacheBtn" type="button" class="btn btn-ghost">清空缓存 (0)</button>
         </div>
 
         <div id="statusMsg" class="status" hidden></div>
       </section>
 
-      <!-- Tab 2: 当前页答题与日志 -->
+      <!-- Tab 2: 答题状态 -->
       <section class="panel" data-panel="status" hidden>
-        <div class="status-toolbar">
-          <span id="pagePlatformLabel" class="muted">当前标签页未检测到课程任务</span>
-          <button id="retryFailedBtn" type="button" class="btn btn-primary btn-sm" disabled>重试失败题</button>
+        <div class="stats-bar">
+          <div class="stat-card">
+            <span class="stat-val is-ok" id="statSuccess">0</span>
+            <span class="stat-label">已作答</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-val is-err" id="statFailed">0</span>
+            <span class="stat-label">失败</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-val" id="statTotal">0</span>
+            <span class="stat-label">总题数</span>
+          </div>
+          <button id="retryFailedBtn" type="button" class="btn btn-primary btn-retry" disabled>重试失败</button>
         </div>
 
         <div id="retryStatusMsg" class="status" hidden></div>
 
         <div class="sub-section">
-          <div class="sub-title">题目与作答结果</div>
+          <div class="sub-head">
+            <span class="section-label">题目与作答结果</span>
+            <span id="pagePlatformLabel" class="muted">等待进入课程页</span>
+          </div>
           <div id="questionListEl" class="scroll-box">
-            <div class="empty-tip">暂无题目数据</div>
+            <div class="empty-tip">进入超星或智慧树课程页后将自动同步题目</div>
           </div>
         </div>
 
         <div class="sub-section">
-          <div class="sub-title">运行日志</div>
+          <div class="sub-head">
+            <span class="section-label">运行日志</span>
+          </div>
           <div id="logListEl" class="scroll-box log-box">
-            <div class="empty-tip">暂无日志</div>
+            <div class="empty-tip">暂无运行日志</div>
           </div>
         </div>
       </section>
 
-      <!-- Tab 3: 自动化参数设置 -->
+      <!-- Tab 3: 运行设置 -->
       <section class="panel" data-panel="settings" hidden>
-        <div class="setting-group">
-          <div class="sub-title">超星学习通</div>
-          <label class="checkbox-row"><input type="checkbox" id="cxAutoSubmit" /><span>章节作业自动提交</span></label>
-          <label class="checkbox-row"><input type="checkbox" id="cxAutoNext" /><span>是否自动下一章节</span></label>
-          <label class="checkbox-row"><input type="checkbox" id="cxOnlyAnswer" /><span>只答题，不做其他（跳过视频/文档）</span></label>
-          <label class="checkbox-row"><input type="checkbox" id="cxVideoQuiz" /><span>视频弹题自动处理</span></label>
-          <label class="checkbox-row"><input type="checkbox" id="cxExamAutoSwitch" /><span>考试自动切换下一题</span></label>
+        <div class="card-block setting-list">
+          <div class="section-label">超星学习通</div>
+          <div class="switch-row">
+            <span>章节作业自动提交</span>
+            <label class="switch"><input type="checkbox" id="cxAutoSubmit" /><span class="switch-track"></span></label>
+          </div>
+          <div class="switch-row">
+            <span>完成后自动进入下一章节</span>
+            <label class="switch"><input type="checkbox" id="cxAutoNext" /><span class="switch-track"></span></label>
+          </div>
+          <div class="switch-row">
+            <span>只答题，跳过视频与文档</span>
+            <label class="switch"><input type="checkbox" id="cxOnlyAnswer" /><span class="switch-track"></span></label>
+          </div>
+          <div class="switch-row">
+            <span>视频弹题自动作答与纠错</span>
+            <label class="switch"><input type="checkbox" id="cxVideoQuiz" /><span class="switch-track"></span></label>
+          </div>
+          <div class="switch-row">
+            <span>考试自动切换下一题</span>
+            <label class="switch"><input type="checkbox" id="cxExamAutoSwitch" /><span class="switch-track"></span></label>
+          </div>
         </div>
 
-        <div class="setting-group">
-          <div class="sub-title">知到智慧树</div>
-          <label class="checkbox-row"><input type="checkbox" id="zhsAutoSwitch" /><span>答题自动切换下一题</span></label>
+        <div class="card-block setting-list">
+          <div class="section-label">知到智慧树</div>
+          <div class="switch-row">
+            <span>答题自动切换下一题</span>
+            <label class="switch"><input type="checkbox" id="zhsAutoSwitch" /><span class="switch-track"></span></label>
+          </div>
         </div>
 
-        <div class="setting-group">
-          <div class="sub-title">通用参数</div>
+        <div class="card-block setting-list">
+          <div class="section-label">策略参数</div>
           <div class="num-row">
-            <span>切换、答题间隔（秒）</span>
+            <span>答题 / 切换间隔（秒）</span>
             <input type="number" id="paramInterval" min="1" max="60" step="1" />
           </div>
           <div class="num-row">
@@ -121,10 +187,6 @@
           </div>
         </div>
       </section>
-
-      <footer class="footer">
-        无页面悬浮框 · 配置自动实时同步至所有已打开课程页
-      </footer>
     </div>
     <script src="popup.js"></script>
   </body>

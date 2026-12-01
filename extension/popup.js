@@ -5,12 +5,62 @@ const CONFIG_KEY = "config";
 const LEGACY_CONFIG_KEY = "globalConfig";
 const CACHE_KEY = "local_ai_answer_cache_v1";
 
-// Tabs
+const FREE_PROVIDER_PRESETS = [
+  {
+    id: "zhipu",
+    label: "智谱 GLM（免费）",
+    url: "https://open.bigmodel.cn/api/paas/v4",
+    model: "glm-4-flash",
+    docsUrl: "https://open.bigmodel.cn/usercenter/apikeys"
+  },
+  {
+    id: "siliconflow",
+    label: "硅基流动",
+    url: "https://api.siliconflow.cn/v1",
+    model: "Qwen/Qwen2.5-7B-Instruct",
+    docsUrl: "https://cloud.siliconflow.cn/account/ak"
+  },
+  {
+    id: "modelscope",
+    label: "魔搭 ModelScope",
+    url: "https://api-inference.modelscope.cn/v1",
+    model: "Qwen/Qwen2.5-72B-Instruct",
+    docsUrl: "https://modelscope.cn/my/myaccesstoken"
+  },
+  {
+    id: "gemini",
+    label: "Google Gemini",
+    url: "https://generativelanguage.googleapis.com/v1beta/openai",
+    model: "gemini-2.5-flash",
+    docsUrl: "https://aistudio.google.com/apikey"
+  },
+  {
+    id: "groq",
+    label: "Groq（极速）",
+    url: "https://api.groq.com/openai/v1",
+    model: "llama-3.3-70b-versatile",
+    docsUrl: "https://console.groq.com/keys"
+  },
+  {
+    id: "openrouter",
+    label: "OpenRouter :free",
+    url: "https://openrouter.ai/api/v1",
+    model: "google/gemma-3-27b-it:free",
+    docsUrl: "https://openrouter.ai/keys"
+  }
+];
+
+// Header & Tabs
+const liveDot = document.getElementById("liveDot");
+const liveStateText = document.getElementById("liveStateText");
+const savePill = document.getElementById("savePill");
 const tabButtons = Array.from(document.querySelectorAll(".tab"));
 const panels = Array.from(document.querySelectorAll(".panel"));
 const statusTabCountEl = document.getElementById("statusTabCount");
 
-// AI Tab elements
+// AI Tab
+const presetListEl = document.getElementById("presetList");
+const presetDocsLink = document.getElementById("presetDocsLink");
 const urlInput = document.getElementById("apiUrl");
 const tokenInput = document.getElementById("apiToken");
 const modelInput = document.getElementById("apiModel");
@@ -22,14 +72,17 @@ const clearCacheBtn = document.getElementById("clearCacheBtn");
 const modelChipsEl = document.getElementById("modelChips");
 const statusEl = document.getElementById("statusMsg");
 
-// Status Tab elements
+// Status Tab
+const statSuccessEl = document.getElementById("statSuccess");
+const statFailedEl = document.getElementById("statFailed");
+const statTotalEl = document.getElementById("statTotal");
 const pagePlatformLabel = document.getElementById("pagePlatformLabel");
 const retryFailedBtn = document.getElementById("retryFailedBtn");
 const retryStatusMsg = document.getElementById("retryStatusMsg");
 const questionListEl = document.getElementById("questionListEl");
 const logListEl = document.getElementById("logListEl");
 
-// Settings Tab elements
+// Settings Tab
 const cxAutoSubmit = document.getElementById("cxAutoSubmit");
 const cxAutoNext = document.getElementById("cxAutoNext");
 const cxOnlyAnswer = document.getElementById("cxOnlyAnswer");
@@ -43,6 +96,16 @@ const paramSimilarity = document.getElementById("paramSimilarity");
 let fullConfig = createDefaultConfig();
 let loadedModels = [];
 let activeTabId = null;
+let savePillTimer = null;
+
+const flashSaved = () => {
+  savePill.hidden = false;
+  if (savePillTimer)
+    clearTimeout(savePillTimer);
+  savePillTimer = setTimeout(() => {
+    savePill.hidden = true;
+  }, 1400);
+};
 
 const setActiveTab = (name) => {
   tabButtons.forEach((btn) => btn.classList.toggle("is-active", btn.dataset.tab === name));
@@ -59,6 +122,41 @@ const showStatus = (el, message, isError = false) => {
   el.hidden = !message;
   el.textContent = message;
   el.className = `status ${isError ? "is-error" : "is-ok"}`;
+};
+
+const renderPresets = () => {
+  const currentUrl = urlInput.value.trim().toLowerCase();
+  let matchedPreset = null;
+  presetListEl.innerHTML = "";
+
+  FREE_PROVIDER_PRESETS.forEach((preset) => {
+    const isActive = currentUrl && currentUrl.startsWith(preset.url.toLowerCase());
+    if (isActive)
+      matchedPreset = preset;
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `preset-chip${isActive ? " is-active" : ""}`;
+    btn.textContent = preset.label;
+    btn.addEventListener("click", () => {
+      urlInput.value = preset.url;
+      modelInput.value = preset.model;
+      loadedModels = [];
+      renderChips();
+      saveConfig();
+      renderPresets();
+      showStatus(statusEl, `已填入 ${preset.label} 地址与推荐模型，粘贴 API Key 后点击「测试连接」即可`);
+    });
+    presetListEl.appendChild(btn);
+  });
+
+  if (matchedPreset) {
+    presetDocsLink.href = matchedPreset.docsUrl;
+    presetDocsLink.textContent = `前往获取 ${matchedPreset.label.split("（")[0]} Key`;
+    presetDocsLink.hidden = false;
+  } else {
+    presetDocsLink.hidden = true;
+  }
 };
 
 const renderChips = () => {
@@ -124,6 +222,8 @@ const applyConfigToInputs = () => {
   paramInterval.value = String(fullConfig.otherParams.params[0].value ?? 3);
   paramSubmitRate.value = String(fullConfig.otherParams.params[1].value ?? 85);
   paramSimilarity.value = String(fullConfig.otherParams.params[2].value ?? 85);
+
+  renderPresets();
 };
 
 const saveConfig = () => {
@@ -133,6 +233,7 @@ const saveConfig = () => {
     [CONFIG_KEY]: serialized,
     [LEGACY_CONFIG_KEY]: serialized
   });
+  flashSaved();
 };
 
 const refreshCacheCount = () => {
@@ -151,12 +252,16 @@ const refreshCacheCount = () => {
 
 const renderTabState = (state) => {
   if (!state) {
-    pagePlatformLabel.textContent = "当前标签页未检测到课程任务";
+    liveDot.className = "live-dot";
+    liveStateText.textContent = "后台静默待机";
+    statSuccessEl.textContent = "0";
+    statFailedEl.textContent = "0";
+    statTotalEl.textContent = "0";
+    pagePlatformLabel.textContent = "未检测到课程任务";
     statusTabCountEl.hidden = true;
     retryFailedBtn.disabled = true;
-    retryFailedBtn.textContent = "重试失败题";
-    questionListEl.innerHTML = '<div class="empty-tip">进入超星 / 智慧树课程页后将自动显示作答状态</div>';
-    logListEl.innerHTML = '<div class="empty-tip">暂无日志</div>';
+    questionListEl.innerHTML = '<div class="empty-tip">进入超星或智慧树课程页后将自动同步题目</div>';
+    logListEl.innerHTML = '<div class="empty-tip">暂无运行日志</div>';
     return;
   }
 
@@ -165,7 +270,19 @@ const renderTabState = (state) => {
   const failedCount = questions.filter((q) => q.answerStatus === "error").length;
   const successCount = questions.filter((q) => q.answerStatus === "success").length;
 
-  pagePlatformLabel.textContent = `${state.platformLabel || "网课助手"} · 已答 ${successCount}/${questions.length}`;
+  statSuccessEl.textContent = String(successCount);
+  statFailedEl.textContent = String(failedCount);
+  statTotalEl.textContent = String(questions.length);
+  pagePlatformLabel.textContent = state.platformLabel || "运行中";
+
+  if (failedCount > 0) {
+    liveDot.className = "live-dot is-error";
+    liveStateText.textContent = `${state.platformLabel || "课程页"} · ${failedCount} 题失败`;
+  } else {
+    liveDot.className = "live-dot is-active";
+    liveStateText.textContent = `${state.platformLabel || "课程页"} · 运行中`;
+  }
+
   if (questions.length > 0) {
     statusTabCountEl.hidden = false;
     statusTabCountEl.textContent = failedCount > 0 ? `!${failedCount}` : String(questions.length);
@@ -175,7 +292,7 @@ const renderTabState = (state) => {
   }
 
   retryFailedBtn.disabled = failedCount === 0;
-  retryFailedBtn.textContent = failedCount > 0 ? `重试失败题 (${failedCount})` : "重试失败题";
+  retryFailedBtn.textContent = failedCount > 0 ? `重试 (${failedCount})` : "重试失败";
 
   if (!questions.length) {
     questionListEl.innerHTML = '<div class="empty-tip">当前页面暂无题目</div>';
@@ -189,16 +306,23 @@ const renderTabState = (state) => {
       stem.className = "q-stem";
       stem.textContent = `${idx + 1}. ${q.title || "(无题干)"}`;
 
-      const ans = document.createElement("div");
       const st = q.answerStatus || "pending";
+      const ans = document.createElement("div");
       ans.className = `q-ans is-${st}`;
-      if (st === "pending")
-        ans.textContent = "等待查询…";
-      else if (st === "searching")
-        ans.textContent = "正在调用模型作答…";
-      else
-        ans.textContent = Array.isArray(q.answer) && q.answer.length ? q.answer.join(" | ") : "未返回答案";
 
+      const dot = document.createElement("span");
+      dot.className = "q-dot";
+
+      const ansText = document.createElement("span");
+      if (st === "pending")
+        ansText.textContent = "等待查询…";
+      else if (st === "searching")
+        ansText.textContent = "正在调用模型作答…";
+      else
+        ansText.textContent = Array.isArray(q.answer) && q.answer.length ? q.answer.join(" | ") : "未返回答案";
+
+      ans.appendChild(dot);
+      ans.appendChild(ansText);
       item.appendChild(stem);
       item.appendChild(ans);
       questionListEl.appendChild(item);
@@ -206,7 +330,7 @@ const renderTabState = (state) => {
   }
 
   if (!logs.length) {
-    logListEl.innerHTML = '<div class="empty-tip">暂无日志</div>';
+    logListEl.innerHTML = '<div class="empty-tip">暂无运行日志</div>';
   } else {
     logListEl.innerHTML = "";
     [...logs].reverse().forEach((log) => {
@@ -261,15 +385,20 @@ const loadInitialState = () => {
 toggleTokenBtn.addEventListener("click", () => {
   const showing = tokenInput.type === "text";
   tokenInput.type = showing ? "password" : "text";
-  toggleTokenBtn.textContent = showing ? "显示" : "隐藏";
+  toggleTokenBtn.style.color = showing ? "" : "var(--brand)";
 });
 
-[urlInput, tokenInput, modelInput].forEach((input) => {
-  input.addEventListener("input", () => {
-    saveConfig();
-    if (input === modelInput && loadedModels.length)
-      renderChips();
-  });
+urlInput.addEventListener("input", () => {
+  saveConfig();
+  renderPresets();
+});
+
+tokenInput.addEventListener("input", saveConfig);
+
+modelInput.addEventListener("input", () => {
+  saveConfig();
+  if (loadedModels.length)
+    renderChips();
 });
 
 [
@@ -320,7 +449,7 @@ fetchModelsBtn.addEventListener("click", async () => {
       .sort();
     if (!loadedModels.length) {
       renderChips();
-      return showStatus(statusEl, res.status >= 400 ? `请求失败 (HTTP ${res.status})` : "未获取到可用模型", true);
+      return showStatus(statusEl, res.status >= 400 ? `请求失败 (HTTP ${res.status})` : "该接口未返回模型列表，可直接手动输入模型 ID", true);
     }
     if (!modelInput.value.trim()) {
       modelInput.value = loadedModels[0];
@@ -329,7 +458,7 @@ fetchModelsBtn.addEventListener("click", async () => {
     renderChips();
     showStatus(statusEl, `已获取 ${loadedModels.length} 个模型，点击下方标签即可切换`);
   } catch {
-    showStatus(statusEl, "无法连接模型服务，请确认接口地址与服务状态", true);
+    showStatus(statusEl, "无法连接模型服务，请确认接口地址与网络状态", true);
   } finally {
     fetchModelsBtn.disabled = false;
   }
@@ -339,7 +468,7 @@ testBtn.addEventListener("click", async () => {
   saveConfig();
   const modelName = modelInput.value.trim();
   if (!modelName) {
-    return showStatus(statusEl, "请先填写或拉取选择模型名称", true);
+    return showStatus(statusEl, "请先选择预设或填写模型名称", true);
   }
   let chatUrl;
   try {
@@ -377,7 +506,7 @@ testBtn.addEventListener("click", async () => {
     }
     showStatus(statusEl, `连接成功！模型 ${payload?.model || modelName} 响应耗时 ${elapsed}s`);
   } catch {
-    showStatus(statusEl, "无法连接模型服务，请检查接口地址与网络状态", true);
+    showStatus(statusEl, "无法连接模型服务，请检查接口地址、Key 与网络状态", true);
   } finally {
     testBtn.disabled = false;
   }
