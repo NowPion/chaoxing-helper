@@ -1,13 +1,12 @@
 import { getExtensionInfo, getStorageValue, setStorageValue } from "../runtime/bridge-client.js";
 import {
   VIDEO_QUIZ_SETTING,
-  VIDEO_SHORTCUT_SETTING,
   VIDEO_SPEED_SETTING,
   createDefaultConfig,
   migrateConfig
 } from "./config-schema.js";
 
-export { VIDEO_QUIZ_SETTING, VIDEO_SHORTCUT_SETTING, VIDEO_SPEED_SETTING, createDefaultConfig, migrateConfig };
+export { VIDEO_QUIZ_SETTING, VIDEO_SPEED_SETTING, createDefaultConfig, migrateConfig };
 
 const CONFIG_STORAGE_KEY = "config";
 const LEGACY_CONFIG_STORAGE_KEY = "globalConfig";

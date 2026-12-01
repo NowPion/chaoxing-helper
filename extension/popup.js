@@ -1,7 +1,6 @@
 import { DEFAULT_AI_API_URL, DEFAULT_AI_MODEL, isObject, resolveOpenAiEndpoints } from "../src/ai/endpoints.js";
 import { clampPlaybackRate } from "../src/platforms/chaoxing/video-speed.js";
 import {
-  VIDEO_SHORTCUT_SETTING,
   VIDEO_SPEED_SETTING,
   createDefaultConfig,
   migrateConfig
@@ -91,7 +90,6 @@ const logListEl = document.getElementById("logListEl");
 // Settings Tab
 const cxVideoSpeed = document.getElementById("cxVideoSpeed");
 const speedPresetButtons = Array.from(document.querySelectorAll(".speed-chip"));
-const cxVideoShortcut = document.getElementById("cxVideoShortcut");
 const cxAutoSubmit = document.getElementById("cxAutoSubmit");
 const cxAutoNext = document.getElementById("cxAutoNext");
 const cxOnlyAnswer = document.getElementById("cxOnlyAnswer");
@@ -215,9 +213,6 @@ const syncConfigFromInputs = () => {
   const speedParam = findCxChapterParam(VIDEO_SPEED_SETTING);
   if (speedParam)
     speedParam.value = clampPlaybackRate(cxVideoSpeed.value);
-  const shortcutParam = findCxChapterParam(VIDEO_SHORTCUT_SETTING);
-  if (shortcutParam)
-    shortcutParam.value = cxVideoShortcut.checked;
   fullConfig.platformParams.cx.parts[1].params[0].value = cxExamAutoSwitch.checked;
   fullConfig.platformParams.zhs.parts[0].params[0].value = zhsAutoSwitch.checked;
 
@@ -241,7 +236,6 @@ const applyConfigToInputs = () => {
   cxOnlyAnswer.checked = Boolean(fullConfig.platformParams.cx.parts[0].params[2].value);
   cxVideoQuiz.checked = fullConfig.platformParams.cx.parts[0].params[3].value !== false;
   cxVideoSpeed.value = String(clampPlaybackRate(findCxChapterParam(VIDEO_SPEED_SETTING)?.value ?? 1));
-  cxVideoShortcut.checked = findCxChapterParam(VIDEO_SHORTCUT_SETTING)?.value !== false;
   cxExamAutoSwitch.checked = Boolean(fullConfig.platformParams.cx.parts[1].params[0].value);
   zhsAutoSwitch.checked = fullConfig.platformParams.zhs.parts[0].params[0].value !== false;
 
@@ -444,7 +438,6 @@ cxVideoSpeed.addEventListener("change", () => {
 
 [
   visionInput,
-  cxVideoShortcut,
   cxAutoSubmit,
   cxAutoNext,
   cxOnlyAnswer,

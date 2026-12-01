@@ -3,7 +3,6 @@ import { rxjs } from "../../globals.js";
 import { pageWindow } from "../../runtime/bridge-client.js";
 import {
   VIDEO_QUIZ_SETTING,
-  VIDEO_SHORTCUT_SETTING,
   VIDEO_SPEED_SETTING,
   onConfigChange,
   useConfigStore
@@ -281,11 +280,8 @@ export const useCxChapterLogic = () => {
           mediaElement.addEventListener("playing", playing);
           speedController = attachVideoSpeedController({
             mediaElement,
-            mediaDocument: iframeDocument,
-            topDocument: document,
             signal: context.signal,
             getConfiguredRate: () => configStore.platformParams.cx.parts[0].params.find((param) => param.name === VIDEO_SPEED_SETTING)?.value ?? 1,
-            isShortcutsEnabled: () => configStore.platformParams.cx.parts[0].params.find((param) => param.name === VIDEO_SHORTCUT_SETTING)?.value !== false,
             subscribeConfig: onConfigChange,
             log: (message, type) => logStore.addLog(message, type)
           });
