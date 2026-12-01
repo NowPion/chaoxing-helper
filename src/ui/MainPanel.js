@@ -1,3 +1,4 @@
+import logoIconUrl from "../../assets/icons/icon48.png";
 import { vue } from "../globals.js";
 import { useCxChapterLogic } from "../platforms/chaoxing/chapter.js";
 import { useCxExamLogic } from "../platforms/chaoxing/exam.js";
@@ -214,6 +215,11 @@ const FloatingLayout = vue.defineComponent({
               onMousedown: startDrag
             }, [
               vue.createElementVNode("div", { class: "title" }, [
+                vue.createElementVNode("img", {
+                  src: logoIconUrl,
+                  alt: "logo",
+                  class: "header-logo"
+                }),
                 vue.createElementVNode("span", null, vue.toDisplayString(currentPlatformName.value), 1),
                 vue.createVNode(ElTooltip, {
                   teleported: false,

@@ -1,6 +1,12 @@
-# chaoxing-helper
+<p align="center">
+  <img src="./assets/logo.png" alt="chaoxing-helper logo" width="128" height="128" />
+</p>
 
-超星学习通 / 知到智慧树网课辅助脚本（模块化源码版），全面接入本地 Docker **Magpie**（或任意 OpenAI 兼容接口）进行自动答题，无需购买第三方收费题库卡密。
+<h1 align="center">chaoxing-helper</h1>
+
+<p align="center">
+  超星学习通 / 知到智慧树网课辅助脚本（模块化源码版），全面接入本地 Docker <strong>Magpie</strong>（或任意 OpenAI 兼容接口）进行自动答题，无需购买第三方收费题库卡密。
+</p>
 
 ## 核心特性
 

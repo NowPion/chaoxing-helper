@@ -5,7 +5,7 @@
 // @author       NowPion
 // @description  🫧 支持超星学习通与知到智慧树。🚀 视频自动播放与弹题作答、文档/电子书阅读、章节测试/作业/考试自动作答；全面接入本地 Docker Magpie（OpenAI 兼容接口），支持多模态识图、LRU 缓存、失败自动重试与零第三方上报。
 // @license      MIT
-// @icon         data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext x='50' y='54' text-anchor='middle' dominant-baseline='central' font-size='82' font-family='Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans-serif'%3E%F0%9F%92%AF%3C/text%3E%3C/svg%3E
+// @icon         https://raw.githubusercontent.com/NowPion/chaoxing-helper/main/assets/icons/icon128.png
 // @match        *://*.chaoxing.com/*
 // @match        *://*.edu.cn/*
 // @match        *://*.nbdlib.cn/*

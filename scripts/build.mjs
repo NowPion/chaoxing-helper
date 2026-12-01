@@ -17,7 +17,7 @@ await build({
   platform: "browser",
   target: ["es2020"],
   outfile: outFile,
-  loader: { ".css": "text" },
+  loader: { ".css": "text", ".png": "dataurl" },
   banner: { js: `${header}\n` },
   charset: "utf8",
   minify: false
