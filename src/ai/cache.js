@@ -73,6 +73,14 @@ export const setCachedAnswer = (question, values, model) => {
   saveAnswerCache();
 };
 
+export const removeCachedAnswer = (question) => {
+  const cache = loadAnswerCache();
+  const key = buildAnswerCacheKey(question);
+  if (cache.delete(key)) {
+    saveAnswerCache();
+  }
+};
+
 export const clearAnswerCache = () => {
   answerCacheMap = new Map();
   try {

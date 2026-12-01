@@ -306,7 +306,7 @@ export const getAnswer = async (question, context = {}) => {
     return apiError("请求已取消");
 
   const MAX_RETRIES = 2;
-  let extraHint = "";
+  let extraHint = typeof context.extraHint === "string" ? context.extraHint : "";
   let lastResult = apiError("请求出错");
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     if (!isCurrent())

@@ -1,3 +1,4 @@
+import { removeCachedAnswer, setCachedAnswer } from "../../ai/cache.js";
 import { getAnswerValues } from "../../ai/parser.js";
 import {
   extractJudgementToken,
@@ -8,6 +9,8 @@ import {
 } from "../../utils/dom.js";
 
 const VIDEO_QUIZ_INPUTS = '.ans-videoquiz-opt input[type="radio"], .ans-videoquiz-opt input[type="checkbox"], input[name="ans-videoquiz-opt"][type="radio"], input[name="ans-videoquiz-opt"][type="checkbox"]';
+const WRONG_FEEDBACK_WAIT_MS = 2500;
+const MAX_VIDEO_QUIZ_ATTEMPTS = 16;
 
 export const parseVideoQuiz = (root, inputs) => {
   const titles = root.querySelectorAll(".tkItem_title, .ans-videoquiz-title");
@@ -68,6 +71,43 @@ const similarity = (left, right) => {
   });
   return Math.round((1 - distances[a.length] / Math.max(a.length, b.length)) * 100);
 };
+
+export const buildCandidateCombinations = (optionCount, isMultiple) => {
+  if (optionCount <= 0)
+    return [];
+  if (!isMultiple) {
+    return Array.from({ length: optionCount }, (_, i) => [i]);
+  }
+  const all = [];
+  const limit = Math.min(optionCount, 6);
+  const totalMasks = 1 << limit;
+  for (let mask = 1; mask < totalMasks; mask++) {
+    const combo = [];
+    for (let i = 0; i < limit; i++) {
+      if (mask & (1 << i))
+        combo.push(i);
+    }
+    all.push(combo);
+  }
+  // Prefer typical multi-choice sizes: 2 -> 3 -> 4 -> 1 -> 5+
+  const sizePriority = (len) => (len === 2 ? 0 : len === 3 ? 1 : len === 4 ? 2 : len === 1 ? 3 : len);
+  all.sort((a, b) => sizePriority(a.length) - sizePriority(b.length));
+  return all;
+};
+
+const comboKey = (indices) => [...indices].sort((a, b) => a - b).join(",");
+
+const selectedToIndices = (parsed, selected) => parsed.inputs
+  .map((input, idx) => (selected.has(input) ? idx : -1))
+  .filter((idx) => idx >= 0);
+
+const indicesToAnswers = (parsed, indices) => indices.map((idx) => (
+  parsed.question.type === "3" ? (parsed.judgements[idx] || parsed.texts[idx]) : parsed.texts[idx]
+));
+
+const formatComboLabel = (parsed, indices) => indices
+  .map((idx) => `${String.fromCharCode(65 + idx)}. ${parsed.texts[idx]}`)
+  .join(" / ");
 
 export const matchVideoQuizAnswers = (parsed, answers, threshold = 85) => {
   if (!answers.length || (parsed.question.type !== "1" && answers.length !== 1))
@@ -162,6 +202,12 @@ export const watchVideoQuiz = (options) => {
   let timer;
   let poll;
   let observer;
+  const iframeWindow = documentRef.defaultView;
+  let originalAlert;
+
+  const notifyUpdate = () => {
+    options.onQuestionUpdate?.();
+  };
 
   const cancelPending = () => {
     if (timer !== undefined)
@@ -174,6 +220,7 @@ export const watchVideoQuiz = (options) => {
     if (request && state?.question?.answerStatus === "searching" && !signal.aborted && options.isCurrent()) {
       state.question.answerStatus = "error";
       state.question.answer = ["题目已关闭或查询已取消"];
+      notifyUpdate();
     }
     if (state)
       state.request = undefined;
@@ -191,6 +238,10 @@ export const watchVideoQuiz = (options) => {
     observer?.disconnect();
     documentRef.removeEventListener("click", trackManualClick, true);
     signal.removeEventListener("abort", dispose);
+    if (iframeWindow && originalAlert) {
+      iframeWindow.alert = originalAlert;
+      originalAlert = undefined;
+    }
     state = undefined;
   };
 
@@ -200,10 +251,26 @@ export const watchVideoQuiz = (options) => {
   const actionFor = (quiz) => {
     if (quiz.blocked || quiz.request)
       return;
-    if (quiz.submittedAt === null && usable(quiz.root.querySelector("#videoquiz-submit")))
-      return "submit";
+    // Always click "continue" first once Chaoxing accepts the answer
     if (!quiz.continued && usable(quiz.root.querySelector("#videoquiz-continue")))
       return "continue";
+    const submitUsable = usable(quiz.root.querySelector("#videoquiz-submit"));
+    if (!submitUsable)
+      return;
+    if (quiz.submittedAt === null)
+      return "submit";
+    // Previous submission did not close the quiz or reveal #videoquiz-continue -> answer was wrong, retry!
+    if (quiz.attempts < MAX_VIDEO_QUIZ_ATTEMPTS && Date.now() - quiz.submittedAt >= WRONG_FEEDBACK_WAIT_MS)
+      return "retry";
+  };
+
+  const persistVerifiedAnswer = (quiz) => {
+    if (quiz?.question && Array.isArray(quiz.lastAnswers) && quiz.lastAnswers.length) {
+      quiz.question.answer = quiz.lastAnswers;
+      quiz.question.answerStatus = "success";
+      setCachedAnswer(quiz.question, quiz.lastAnswers, quiz.lastModel || "视频弹题验证");
+      notifyUpdate();
+    }
   };
 
   const scan = () => {
@@ -211,7 +278,11 @@ export const watchVideoQuiz = (options) => {
       return dispose();
     const root = findQuiz(documentRef);
     if (!root) {
-      const released = !!state;
+      const prevState = state;
+      const released = !!prevState;
+      if (prevState && prevState.submittedAt !== null) {
+        persistVerifiedAnswer(prevState);
+      }
       cancelSearch();
       state = undefined;
       cancelPending();
@@ -223,7 +294,20 @@ export const watchVideoQuiz = (options) => {
     if (!state || state.root !== root || state.key !== key) {
       cancelPending();
       cancelSearch();
-      state = { root, key, submittedAt: null, continued: false, blocked: false, warned: false };
+      state = {
+        root,
+        key,
+        submittedAt: null,
+        continued: false,
+        blocked: false,
+        warned: false,
+        attempts: 0,
+        aiRetried: false,
+        triedCombos: new Set(),
+        wrongDescriptions: [],
+        lastAnswers: null,
+        lastModel: null
+      };
       options.log("检测到视频弹题，将使用已配置模型搜索答案。", "primary");
     }
     if (!options.isEnabled()) {
@@ -231,100 +315,162 @@ export const watchVideoQuiz = (options) => {
       if (state.request && state.question) {
         state.question.answerStatus = "error";
         state.question.answer = ["已关闭视频弹题自动处理"];
+        notifyUpdate();
       }
       return cancelSearch();
     }
     const quiz = state;
     const action = actionFor(quiz);
     if (!action) {
-      if (quiz.submittedAt !== null && Date.now() - quiz.submittedAt >= 15e3 && !quiz.warned) {
+      if (quiz.submittedAt !== null && quiz.attempts >= MAX_VIDEO_QUIZ_ATTEMPTS && !quiz.warned) {
         quiz.warned = true;
-        options.log("视频弹题仍未关闭，请检查提交结果并手动处理；不会重复提交。", "warning");
+        quiz.blocked = true;
+        options.log("视频弹题已达到最大重试次数，请手动处理后继续播放。", "warning");
       }
       return cancelPending();
     }
     if (timer !== undefined)
       return;
-    const delay = options.delayMs();
+    const delay = action === "continue" ? 800 : options.delayMs();
     timer = setTimeout(async () => {
       timer = undefined;
       if (!current())
         return dispose();
       if (!options.isEnabled() || state !== quiz || findQuiz(documentRef) !== root || questionKey(root) !== key || actionFor(quiz) !== action)
         return scan();
+
       let activeRequest;
       let awaitingAnswer = false;
       try {
-        if (action === "submit") {
-          const inputs = Array.from(root.querySelectorAll(VIDEO_QUIZ_INPUTS)).filter((input) => visible(input.closest(".ans-videoquiz-opt, label") || input));
-          const editable = root.querySelectorAll('textarea, select, input[type="text"], input:not([type]), [contenteditable="true"]');
-          const parsed = Array.from(editable).some(visible) ? null : parseVideoQuiz(root, inputs);
-          if (!parsed || inputs.every((input) => input.disabled)) {
-            quiz.blocked = true;
-            options.log("视频弹题题干或选项无法识别，请手动作答后继续播放。", "warning");
-            return;
-          }
-          const request = new AbortController();
-          activeRequest = request;
-          quiz.request = request;
-          const stillCurrent = () => current()
-            && options.isEnabled()
-            && state === quiz
-            && quiz.request === request
-            && !request.signal.aborted
-            && quiz.submittedAt === null
-            && findQuiz(documentRef) === root
-            && questionKey(root) === key;
-          const question = (quiz.question = options.publishQuestion?.(parsed.question) ?? parsed.question);
-          options.log("正在搜索视频弹题答案…", "primary");
+        if (action === "continue") {
+          persistVerifiedAnswer(quiz);
+          quiz.continued = true;
+          root.querySelector("#videoquiz-continue")?.click();
+          options.log("视频弹题已通过，继续播放视频。", "success");
+          return scan();
+        }
+
+        const inputs = Array.from(root.querySelectorAll(VIDEO_QUIZ_INPUTS)).filter((input) => visible(input.closest(".ans-videoquiz-opt, label") || input));
+        const editable = root.querySelectorAll('textarea, select, input[type="text"], input:not([type]), [contenteditable="true"]');
+        const parsed = Array.from(editable).some(visible) ? null : parseVideoQuiz(root, inputs);
+        if (!parsed || inputs.every((input) => input.disabled)) {
+          quiz.blocked = true;
+          options.log("视频弹题题干或选项无法识别，请手动作答后继续播放。", "warning");
+          return;
+        }
+
+        const isRetry = action === "retry";
+        const question = quiz.question || (quiz.question = options.publishQuestion?.(parsed.question) ?? parsed.question);
+        if (isRetry) {
+          removeCachedAnswer(question);
+          options.log(`视频弹题上次作答未通过，正在尝试换选重试（第 ${quiz.attempts + 1} 次）…`, "warning");
+        }
+
+        const request = new AbortController();
+        activeRequest = request;
+        quiz.request = request;
+        const stillCurrent = () => current()
+          && options.isEnabled()
+          && state === quiz
+          && quiz.request === request
+          && !request.signal.aborted
+          && findQuiz(documentRef) === root
+          && questionKey(root) === key
+          && !usable(root.querySelector("#videoquiz-continue"));
+
+        let chosenIndices = null;
+        let chosenAnswers = null;
+        let usedModel = null;
+
+        // Try AI on initial attempt, and once more with wrong-answer feedback on first retry
+        const shouldQueryAi = !isRetry || !quiz.aiRetried;
+        if (shouldQueryAi) {
+          if (isRetry)
+            quiz.aiRetried = true;
+          question.answerStatus = "searching";
+          notifyUpdate();
+          options.log(isRetry ? "正在带错误反馈重新询问模型…" : "正在搜索视频弹题答案…", "primary");
           awaitingAnswer = true;
-          const response = await options.search(question, { signal: request.signal, isCurrent: stillCurrent });
+          const extraHint = quiz.wrongDescriptions.length
+            ? `以下选项已被系统判定为错误，请务必排除并重新仔细分析选择其他正确选项：${quiz.wrongDescriptions.join("；")}`
+            : "";
+          const response = await options.search(question, {
+            signal: request.signal,
+            isCurrent: stillCurrent,
+            bypassCache: isRetry,
+            extraHint
+          });
           awaitingAnswer = false;
           if (!stillCurrent())
             return scan();
           const answers = getAnswerValues(response, question);
           const selected = answers?.length ? matchVideoQuizAnswers(parsed, answers, options.similarityThreshold?.()) : null;
-          if (!selected) {
-            quiz.request = undefined;
-            quiz.blocked = true;
-            question.answerStatus = "error";
-            question.answer = [
-              answers?.length
-                ? "模型答案无法完整且唯一地匹配视频选项，请手动作答"
-                : response.error?.message || "模型未返回可用答案，请手动作答"
-            ];
-            options.log(`视频弹题搜题未完成：${question.answer[0]}`, "warning");
-            return;
+          if (selected) {
+            const candidateIdx = selectedToIndices(parsed, selected);
+            if (candidateIdx.length && !quiz.triedCombos.has(comboKey(candidateIdx))) {
+              chosenIndices = candidateIdx;
+              chosenAnswers = answers;
+              usedModel = response.meta?.model || "AI 模型";
+            }
           }
-          quiz.applying = true;
-          const applied = applyVideoQuizAnswers(parsed, selected, stillCurrent);
-          quiz.applying = false;
-          if (!stillCurrent())
-            return scan();
-          if (!applied) {
-            quiz.request = undefined;
-            quiz.blocked = true;
-            question.answerStatus = "error";
-            question.answer = ["答案已找到，但页面选项无法完整选择，请手动作答"];
-            options.log("视频弹题选项未完整填写，已停止自动提交。", "warning");
-            return;
-          }
-          question.answer = answers;
-          question.answerStatus = "success";
-          quiz.request = undefined;
-          const submit = root.querySelector("#videoquiz-submit");
-          if (!current() || !options.isEnabled() || findQuiz(documentRef) !== root || questionKey(root) !== key || !usable(submit)) {
-            quiz.blocked = true;
-            options.log("已填写视频弹题答案，但提交按钮不可用，请手动确认。", "warning");
-            return scan();
-          }
-          quiz.submittedAt = Date.now();
-          submit.click();
-          options.log("已按模型答案提交视频弹题，等待页面反馈。", "primary");
-        } else {
-          quiz.continued = true;
-          root.querySelector("#videoquiz-continue")?.click();
         }
+
+        // Fallback to next untried option/combination so video quiz never gets stuck
+        if (!chosenIndices) {
+          const allCandidates = buildCandidateCombinations(parsed.inputs.length, parsed.question.type === "1");
+          const nextCandidate = allCandidates.find((combo) => !quiz.triedCombos.has(comboKey(combo)));
+          if (!nextCandidate) {
+            quiz.request = undefined;
+            quiz.blocked = true;
+            question.answerStatus = "error";
+            question.answer = ["所有可选组合均已尝试，请手动检查页面作答"];
+            notifyUpdate();
+            options.log("视频弹题已尝试全部可选组合，请手动处理。", "warning");
+            return;
+          }
+          chosenIndices = nextCandidate;
+          chosenAnswers = indicesToAnswers(parsed, nextCandidate);
+          usedModel = "自动排查";
+          options.log(`切换为备选答案尝试：${formatComboLabel(parsed, chosenIndices)}`, "primary");
+        }
+
+        const selectedSet = new Set(chosenIndices.map((idx) => parsed.inputs[idx]));
+        quiz.applying = true;
+        const applied = applyVideoQuizAnswers(parsed, selectedSet, stillCurrent);
+        quiz.applying = false;
+        if (!stillCurrent())
+          return scan();
+        if (!applied) {
+          quiz.request = undefined;
+          quiz.blocked = true;
+          question.answerStatus = "error";
+          question.answer = ["页面选项无法完整选择，请手动作答"];
+          notifyUpdate();
+          options.log("视频弹题选项未完整填写，已停止自动提交。", "warning");
+          return;
+        }
+
+        quiz.triedCombos.add(comboKey(chosenIndices));
+        quiz.wrongDescriptions.push(formatComboLabel(parsed, chosenIndices));
+        quiz.attempts += 1;
+        quiz.lastAnswers = chosenAnswers;
+        quiz.lastModel = usedModel;
+        question.answer = chosenAnswers;
+        question.answerStatus = "success";
+        notifyUpdate();
+        quiz.request = undefined;
+
+        const submit = root.querySelector("#videoquiz-submit");
+        if (!current() || !options.isEnabled() || findQuiz(documentRef) !== root || questionKey(root) !== key || !usable(submit)) {
+          if (usable(root.querySelector("#videoquiz-continue")))
+            return scan();
+          quiz.blocked = true;
+          options.log("已填写视频弹题答案，但提交按钮不可用，请手动确认。", "warning");
+          return scan();
+        }
+        quiz.submittedAt = Date.now();
+        submit.click();
+        options.log(`已提交视频弹题（第 ${quiz.attempts} 次，来源：${usedModel}），等待页面反馈。`, "primary");
       } catch {
         if (!current() || state !== quiz || !options.isEnabled() || findQuiz(documentRef) !== root || questionKey(root) !== key || (awaitingAnswer && quiz.request !== activeRequest))
           return scan();
@@ -334,27 +480,34 @@ export const watchVideoQuiz = (options) => {
         if (quiz.question) {
           quiz.question.answerStatus = "error";
           quiz.question.answer = ["视频弹题搜题或填写失败，请手动处理"];
+          notifyUpdate();
         }
         options.log("视频弹题自动处理失败，请在播放器内手动完成。", "danger");
       }
       scan();
-    }, Number.isFinite(delay) ? Math.max(1e3, delay) : 3e3);
+    }, Number.isFinite(delay) ? Math.max(800, delay) : 3e3);
   };
 
   const trackManualClick = (event) => {
     if (!current() || !state)
       return;
     const element = event.target;
-    if (state.request && !state.applying && element?.closest?.('.ans-videoquiz-opt, input[name="ans-videoquiz-opt"]') && state.root.contains(element)) {
+    if (state.applying)
+      return;
+    if (state.request && element?.closest?.('.ans-videoquiz-opt, input[name="ans-videoquiz-opt"]') && state.root.contains(element)) {
       if (state.question) {
         state.question.answerStatus = "error";
         state.question.answer = ["已切换为手动作答"];
+        notifyUpdate();
       }
       state.blocked = true;
       cancelSearch();
     }
     const button = element?.closest?.("#videoquiz-submit, #videoquiz-continue");
     if (!button || !state.root.contains(button))
+      return;
+    // Ignore programmatic clicks from our own automation
+    if (!event.isTrusted)
       return;
     if (button.id === "videoquiz-submit")
       state.submittedAt = Date.now();
@@ -363,6 +516,7 @@ export const watchVideoQuiz = (options) => {
     if (state.request && state.question) {
       state.question.answerStatus = "error";
       state.question.answer = ["已切换为手动作答"];
+      notifyUpdate();
     }
     state.blocked = false;
     cancelSearch();
@@ -370,6 +524,13 @@ export const watchVideoQuiz = (options) => {
   };
 
   if (current()) {
+    if (iframeWindow && typeof iframeWindow.alert === "function") {
+      originalAlert = iframeWindow.alert;
+      iframeWindow.alert = (msg) => {
+        if (msg)
+          options.log(`视频弹题提示：${String(msg)}`, "warning");
+      };
+    }
     observer = new MutationObserver(scan);
     observer.observe(documentRef.documentElement, {
       childList: true,

@@ -283,6 +283,9 @@ export const useCxChapterLogic = () => {
                 questionStore.addQuestion(question);
                 return question;
               },
+              onQuestionUpdate: () => {
+                questionStore.notify();
+              },
               onRelease: () => {
                 if (mediaElement?.ended)
                   ended();

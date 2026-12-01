@@ -1,4 +1,4 @@
-import ttfTableData from "../../assets/table.json";
+import ttfTableData from "../../assets/table.json" with { type: "json" };
 
 const TO_BRIDGE_EVENT = "cx-helper:to-bridge";
 const TO_MAIN_EVENT = "cx-helper:to-main";

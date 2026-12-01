@@ -6,6 +6,7 @@ import { buildQuestionMessages, extractQuestionImageUrls } from "../src/ai/promp
 import { useLogStore } from "../src/stores/log.js";
 import { useQuestionStore } from "../src/stores/question.js";
 import { sanitizeDisplayHtml } from "../src/utils/dom.js";
+import { buildCandidateCombinations } from "../src/platforms/chaoxing/video-quiz.js";
 
 test("resolveOpenAiEndpoints normalizes base, /v1, and full chat URLs", () => {
   assert.throws(() => resolveOpenAiEndpoints(""), /接口地址/);
@@ -116,4 +117,16 @@ test("logStore and questionStore methods remain safe when detached", () => {
   assert.equal(useQuestionStore().questionList.length, 1);
   clearLog();
   clearQuestion();
+});
+
+test("buildCandidateCombinations generates single and prioritized multiple-choice retries", () => {
+  assert.deepEqual(buildCandidateCombinations(4, false), [[0], [1], [2], [3]]);
+  const multi = buildCandidateCombinations(3, true);
+  assert.equal(multi.length, 7);
+  // Size 2 combinations come first, then size 3, then size 1
+  assert.equal(multi[0].length, 2);
+  assert.equal(multi[1].length, 2);
+  assert.equal(multi[2].length, 2);
+  assert.equal(multi[3].length, 3);
+  assert.equal(multi[4].length, 1);
 });
