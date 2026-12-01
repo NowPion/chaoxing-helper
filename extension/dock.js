@@ -1,17 +1,20 @@
 // Fixed top-right dock UI mounted inside a Shadow DOM host on top-level course pages
 const DOCK_HOST_ID = "cx-helper-dock-host";
 const DOCK_MINIMIZED_KEY = "ui_dock_minimized";
+const DOCK_FAB_POS_KEY = "ui_dock_fab_pos";
 const DOCK_MESSAGE_SOURCE = "cx-helper-dock";
 const DEFAULT_FRAME_HEIGHT = 500;
 const MIN_FRAME_HEIGHT = 260;
 const VIEWPORT_MARGIN = 16;
+const FAB_SIZE = 46;
+const FAB_MARGIN = 8;
+const DRAG_THRESHOLD_PX = 4;
 
 const DOCK_STYLES = `
   :host {
     all: initial;
     position: fixed !important;
-    top: 8px !important;
-    right: 8px !important;
+    inset: 0 !important;
     z-index: 2147483647 !important;
     display: block !important;
     pointer-events: none !important;
@@ -19,6 +22,9 @@ const DOCK_STYLES = `
   }
 
   .dock-panel {
+    position: fixed;
+    top: 8px;
+    right: 8px;
     pointer-events: auto;
     width: 400px;
     max-width: calc(100vw - 16px);
@@ -45,10 +51,12 @@ const DOCK_STYLES = `
   }
 
   .dock-fab {
+    position: fixed;
+    top: 8px;
+    right: 8px;
     pointer-events: auto;
-    position: relative;
-    width: 46px;
-    height: 46px;
+    width: ${FAB_SIZE}px;
+    height: ${FAB_SIZE}px;
     padding: 0;
     border-radius: 14px;
     border: 1px solid #b9dac9;
@@ -57,7 +65,9 @@ const DOCK_STYLES = `
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    cursor: pointer;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
     transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
   }
 
@@ -65,14 +75,18 @@ const DOCK_STYLES = `
     display: none;
   }
 
-  .dock-fab:hover {
+  .dock-fab:hover:not(.is-dragging) {
     transform: translateY(-1px) scale(1.04);
     border-color: #2d6a4f;
     box-shadow: 0 10px 26px rgba(45, 106, 79, 0.24);
   }
 
-  .dock-fab:active {
-    transform: scale(0.97);
+  .dock-fab.is-dragging {
+    cursor: grabbing;
+    transition: none;
+    transform: scale(1.06);
+    border-color: #2d6a4f;
+    box-shadow: 0 14px 32px rgba(45, 106, 79, 0.28);
   }
 
   .dock-fab img {
@@ -93,6 +107,7 @@ const DOCK_STYLES = `
     border: 2px solid #ffffff;
     background: #9fb0a6;
     box-sizing: border-box;
+    pointer-events: none;
   }
 
   .fab-dot.is-active {
@@ -120,6 +135,7 @@ const DOCK_STYLES = `
     font-variant-numeric: tabular-nums;
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
     box-sizing: border-box;
+    pointer-events: none;
   }
 
   .fab-badge.is-error {
@@ -130,6 +146,17 @@ const DOCK_STYLES = `
     display: none;
   }
 `;
+
+const clampFabPos = (pos) => {
+  const maxX = Math.max(FAB_MARGIN, window.innerWidth - FAB_SIZE - FAB_MARGIN);
+  const maxY = Math.max(FAB_MARGIN, window.innerHeight - FAB_SIZE - FAB_MARGIN);
+  return {
+    x: Math.round(Math.min(maxX, Math.max(FAB_MARGIN, Number(pos.x) || FAB_MARGIN))),
+    y: Math.round(Math.min(maxY, Math.max(FAB_MARGIN, Number(pos.y) || FAB_MARGIN)))
+  };
+};
+
+const isValidPos = (val) => val && typeof val === "object" && Number.isFinite(Number(val.x)) && Number.isFinite(Number(val.y));
 
 export function createDockController({ isContextValid }) {
   if (window !== window.top) {
@@ -149,6 +176,7 @@ export function createDockController({ isContextValid }) {
   let fabDotEl = null;
   let fabBadgeEl = null;
   let minimized = false;
+  let fabPos = null;
   let lastDesiredHeight = DEFAULT_FRAME_HEIGHT;
   let destroyed = false;
   let extensionOrigin = "";
@@ -161,12 +189,39 @@ export function createDockController({ isContextValid }) {
     frameEl.style.height = `${clamped}px`;
   };
 
+  const applyFabPosition = () => {
+    if (!fabEl)
+      return;
+    if (!fabPos) {
+      fabEl.style.left = "";
+      fabEl.style.top = "8px";
+      fabEl.style.right = "8px";
+      return;
+    }
+    const clamped = clampFabPos(fabPos);
+    fabPos = clamped;
+    fabEl.style.left = `${clamped.x}px`;
+    fabEl.style.top = `${clamped.y}px`;
+    fabEl.style.right = "auto";
+  };
+
+  const persistFabPosition = () => {
+    if (!fabPos || !isContextValid())
+      return;
+    try {
+      chrome.storage.local.set({ [DOCK_FAB_POS_KEY]: fabPos });
+    } catch {
+    }
+  };
+
   const renderVisibility = () => {
     if (!panelEl || !fabEl)
       return;
     panelEl.hidden = minimized;
     fabEl.hidden = !minimized;
-    if (!minimized) {
+    if (minimized) {
+      applyFabPosition();
+    } else {
       applyFrameHeight();
       try {
         frameEl?.contentWindow?.postMessage({ source: DOCK_MESSAGE_SOURCE, type: "measure" }, extensionOrigin || "*");
@@ -204,9 +259,84 @@ export function createDockController({ isContextValid }) {
   };
 
   const handleWindowResize = () => {
-    if (!minimized) {
+    if (minimized) {
+      if (fabPos)
+        applyFabPosition();
+    } else {
       applyFrameHeight();
     }
+  };
+
+  const bindFabDrag = (buttonEl) => {
+    let activePointerId = null;
+    let startClientX = 0;
+    let startClientY = 0;
+    let startLeft = 0;
+    let startTop = 0;
+    let moved = false;
+    let suppressNextClick = false;
+
+    const finishDrag = (e) => {
+      if (activePointerId === null || (e && e.pointerId !== activePointerId))
+        return;
+      try {
+        buttonEl.releasePointerCapture(activePointerId);
+      } catch {
+      }
+      activePointerId = null;
+      buttonEl.classList.remove("is-dragging");
+      if (moved) {
+        suppressNextClick = true;
+        persistFabPosition();
+        setTimeout(() => {
+          suppressNextClick = false;
+        }, 0);
+      }
+    };
+
+    buttonEl.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse")
+        return;
+      const rect = buttonEl.getBoundingClientRect();
+      activePointerId = e.pointerId;
+      startClientX = e.clientX;
+      startClientY = e.clientY;
+      startLeft = rect.left;
+      startTop = rect.top;
+      moved = false;
+      try {
+        buttonEl.setPointerCapture(e.pointerId);
+      } catch {
+      }
+    });
+
+    buttonEl.addEventListener("pointermove", (e) => {
+      if (activePointerId === null || e.pointerId !== activePointerId)
+        return;
+      const dx = e.clientX - startClientX;
+      const dy = e.clientY - startClientY;
+      if (!moved) {
+        if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX)
+          return;
+        moved = true;
+        buttonEl.classList.add("is-dragging");
+      }
+      fabPos = clampFabPos({ x: startLeft + dx, y: startTop + dy });
+      applyFabPosition();
+    });
+
+    buttonEl.addEventListener("pointerup", finishDrag);
+    buttonEl.addEventListener("pointercancel", finishDrag);
+
+    buttonEl.addEventListener("click", (e) => {
+      if (suppressNextClick) {
+        e.preventDefault();
+        e.stopPropagation();
+        suppressNextClick = false;
+        return;
+      }
+      setMinimized(false, true);
+    });
   };
 
   const mountDom = () => {
@@ -232,7 +362,7 @@ export function createDockController({ isContextValid }) {
 
     host = document.createElement("div");
     host.id = DOCK_HOST_ID;
-    host.style.cssText = "position:fixed!important;top:8px!important;right:8px!important;z-index:2147483647!important;display:block!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;pointer-events:none!important;";
+    host.style.cssText = "position:fixed!important;inset:0!important;z-index:2147483647!important;display:block!important;margin:0!important;padding:0!important;pointer-events:none!important;";
     const shadow = host.attachShadow({ mode: "closed" });
 
     const styleEl = document.createElement("style");
@@ -250,8 +380,8 @@ export function createDockController({ isContextValid }) {
     fabEl = document.createElement("button");
     fabEl.type = "button";
     fabEl.className = "dock-fab";
-    fabEl.title = "点击展开 chaoxing-helper";
-    fabEl.setAttribute("aria-label", "展开 chaoxing-helper");
+    fabEl.title = "点击展开，按住可拖动位置";
+    fabEl.setAttribute("aria-label", "展开或拖动 chaoxing-helper");
     fabEl.hidden = true;
 
     const imgEl = document.createElement("img");
@@ -270,7 +400,7 @@ export function createDockController({ isContextValid }) {
     fabEl.appendChild(fabDotEl);
     fabEl.appendChild(fabBadgeEl);
 
-    fabEl.addEventListener("click", () => setMinimized(false, true));
+    bindFabDrag(fabEl);
 
     shadow.appendChild(styleEl);
     shadow.appendChild(panelEl);
@@ -280,9 +410,13 @@ export function createDockController({ isContextValid }) {
     renderVisibility();
 
     try {
-      chrome.storage.local.get([DOCK_MINIMIZED_KEY], (items) => {
+      chrome.storage.local.get([DOCK_MINIMIZED_KEY, DOCK_FAB_POS_KEY], (items) => {
         if (destroyed || !isContextValid() || chrome.runtime.lastError)
           return;
+        if (isValidPos(items?.[DOCK_FAB_POS_KEY])) {
+          fabPos = clampFabPos(items[DOCK_FAB_POS_KEY]);
+          applyFabPosition();
+        }
         if (typeof items?.[DOCK_MINIMIZED_KEY] === "boolean") {
           minimized = items[DOCK_MINIMIZED_KEY];
           renderVisibility();
@@ -349,6 +483,13 @@ export function createDockController({ isContextValid }) {
     syncStorageChange(changes) {
       if (destroyed)
         return;
+      if (Object.prototype.hasOwnProperty.call(changes, DOCK_FAB_POS_KEY)) {
+        const nextPos = changes[DOCK_FAB_POS_KEY].newValue;
+        if (isValidPos(nextPos)) {
+          fabPos = clampFabPos(nextPos);
+          applyFabPosition();
+        }
+      }
       if (Object.prototype.hasOwnProperty.call(changes, DOCK_MINIMIZED_KEY)) {
         const nextVal = Boolean(changes[DOCK_MINIMIZED_KEY].newValue);
         if (nextVal !== minimized) {
