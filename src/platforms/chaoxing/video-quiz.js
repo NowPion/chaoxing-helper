@@ -293,7 +293,7 @@ export const watchVideoQuiz = (options) => {
                 ? "模型答案无法完整且唯一地匹配视频选项，请手动作答"
                 : response.error?.message || "模型未返回可用答案，请手动作答"
             ];
-            options.log('视频弹题搜题未完成，<a class="log-action-link" href="#" data-log-action="show-answer-tab">点击查看原因</a>', "warning");
+            options.log(`视频弹题搜题未完成：${question.answer[0]}`, "warning");
             return;
           }
           quiz.applying = true;

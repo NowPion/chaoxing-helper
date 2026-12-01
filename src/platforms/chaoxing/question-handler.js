@@ -1,6 +1,6 @@
 import { getAnswer } from "../../ai/client.js";
 import { getAnswerValues } from "../../ai/parser.js";
-import { vue } from "../../globals.js";
+import { useQuestionStore } from "../../stores/question.js";
 import {
   extractJudgementToken,
   extractRawTextFromElement,
@@ -27,15 +27,16 @@ export class CxQuestionHandler extends BaseQuestionHandler {
     this.correctNum = 0;
     this.parseHtml();
     if (this.questions.length) {
+      const questionStore = useQuestionStore();
       this.addLog(`成功解析到${this.questions.length}个题目`, "primary");
       for (const [index, parsedQuestion] of this.questions.entries()) {
         if (!isCurrent())
           return 0;
-        const question = vue.reactive({
+        const question = {
           ...parsedQuestion,
           answerStatus: "searching",
           _fillFn: (q) => this.fillQuestion(q)
-        });
+        };
         this.addQuestion(question);
         const answerData = await getAnswer(question);
         if (!isCurrent())
@@ -49,15 +50,16 @@ export class CxQuestionHandler extends BaseQuestionHandler {
           this.addLog(
             answerData.meta?.model
               ? `作答模型:${answerData.meta.model}`
-              : `状态:${String(answerData.meta?.credit_remaining ?? "本地模型")}`,
+              : `状态:${String(answerData.meta?.credit_remaining ?? "AI 模型")}`,
             "primary"
           );
           this.correctNum += 1;
         } else {
-          this.addLog(`第${index + 1}道题作答失败，<a class="log-action-link" href="#" data-log-action="show-answer-tab">点击查看原因</a>`, "danger");
+          this.addLog(`第${index + 1}道题作答失败：${answerData.error?.message || "未查询到答案"}`, "danger");
           question.answerStatus = "error";
           question.answer = [answerData.error?.message || "未查询到答案"];
         }
+        questionStore.notify();
       }
     } else {
       this.addLog("未解析到题目，请进入正确页面", "danger");

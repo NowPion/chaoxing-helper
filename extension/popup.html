@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>chaoxing-helper 配置</title>
+    <title>chaoxing-helper</title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
@@ -13,13 +13,22 @@
           <img src="icons/icon48.png" alt="logo" class="logo" />
           <div>
             <h1 class="title">chaoxing-helper</h1>
-            <p class="subtitle">OpenAI 兼容 AI 模型配置</p>
+            <p class="subtitle">后台静默运行 · OpenAI 兼容模型</p>
           </div>
         </div>
         <span class="badge">v0.3.0</span>
       </header>
 
-      <main class="form">
+      <nav class="tabs" role="tablist">
+        <button type="button" class="tab is-active" data-tab="ai" role="tab">模型配置</button>
+        <button type="button" class="tab" data-tab="status" role="tab">
+          答题状态 <span id="statusTabCount" class="tab-pill" hidden>0</span>
+        </button>
+        <button type="button" class="tab" data-tab="settings" role="tab">运行设置</button>
+      </nav>
+
+      <!-- Tab 1: AI 模型配置 -->
+      <section class="panel" data-panel="ai">
         <label class="field">
           <span class="label">接口地址</span>
           <input id="apiUrl" type="text" placeholder="如 http://127.0.0.1:11434/v1 或 https://api.openai.com/v1" />
@@ -54,10 +63,67 @@
         </div>
 
         <div id="statusMsg" class="status" hidden></div>
-      </main>
+      </section>
+
+      <!-- Tab 2: 当前页答题与日志 -->
+      <section class="panel" data-panel="status" hidden>
+        <div class="status-toolbar">
+          <span id="pagePlatformLabel" class="muted">当前标签页未检测到课程任务</span>
+          <button id="retryFailedBtn" type="button" class="btn btn-primary btn-sm" disabled>重试失败题</button>
+        </div>
+
+        <div id="retryStatusMsg" class="status" hidden></div>
+
+        <div class="sub-section">
+          <div class="sub-title">题目与作答结果</div>
+          <div id="questionListEl" class="scroll-box">
+            <div class="empty-tip">暂无题目数据</div>
+          </div>
+        </div>
+
+        <div class="sub-section">
+          <div class="sub-title">运行日志</div>
+          <div id="logListEl" class="scroll-box log-box">
+            <div class="empty-tip">暂无日志</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 3: 自动化参数设置 -->
+      <section class="panel" data-panel="settings" hidden>
+        <div class="setting-group">
+          <div class="sub-title">超星学习通</div>
+          <label class="checkbox-row"><input type="checkbox" id="cxAutoSubmit" /><span>章节作业自动提交</span></label>
+          <label class="checkbox-row"><input type="checkbox" id="cxAutoNext" /><span>是否自动下一章节</span></label>
+          <label class="checkbox-row"><input type="checkbox" id="cxOnlyAnswer" /><span>只答题，不做其他（跳过视频/文档）</span></label>
+          <label class="checkbox-row"><input type="checkbox" id="cxVideoQuiz" /><span>视频弹题自动处理</span></label>
+          <label class="checkbox-row"><input type="checkbox" id="cxExamAutoSwitch" /><span>考试自动切换下一题</span></label>
+        </div>
+
+        <div class="setting-group">
+          <div class="sub-title">知到智慧树</div>
+          <label class="checkbox-row"><input type="checkbox" id="zhsAutoSwitch" /><span>答题自动切换下一题</span></label>
+        </div>
+
+        <div class="setting-group">
+          <div class="sub-title">通用参数</div>
+          <div class="num-row">
+            <span>切换、答题间隔（秒）</span>
+            <input type="number" id="paramInterval" min="1" max="60" step="1" />
+          </div>
+          <div class="num-row">
+            <span>自动提交正确率阈值（%）</span>
+            <input type="number" id="paramSubmitRate" min="0" max="100" step="1" />
+          </div>
+          <div class="num-row">
+            <span>选项匹配相似度阈值（%）</span>
+            <input type="number" id="paramSimilarity" min="0" max="100" step="1" />
+          </div>
+        </div>
+      </section>
 
       <footer class="footer">
-        配置自动同步至所有已打开的超星 / 智慧树课程标签页
+        无页面悬浮框 · 配置自动实时同步至所有已打开课程页
       </footer>
     </div>
     <script src="popup.js"></script>

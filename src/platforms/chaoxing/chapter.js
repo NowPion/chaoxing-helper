@@ -1,5 +1,5 @@
 import { getAnswer } from "../../ai/client.js";
-import { rxjs, vue } from "../../globals.js";
+import { rxjs } from "../../globals.js";
 import { pageWindow } from "../../runtime/bridge-client.js";
 import { VIDEO_QUIZ_SETTING, useConfigStore } from "../../stores/config.js";
 import { useLogStore } from "../../stores/log.js";
@@ -14,8 +14,6 @@ export const useCxChapterLogic = () => {
   const logStore = useLogStore();
   const questionStore = useQuestionStore();
   const configStore = useConfigStore();
-  const HOME_TAB_NAME = "0";
-  const ANSWER_TAB_NAME = "1";
   const PDF_COMPLETION_WAIT_SECONDS = 5;
 
   let runningIframeDocumentTasks = new WeakMap();
@@ -75,7 +73,6 @@ export const useCxChapterLogic = () => {
       runningIframeDocumentTasks = new WeakMap();
       processedIframeDocuments = new WeakSet();
       questionStore.clearQuestion();
-      configStore.menuIndex = HOME_TAB_NAME;
       currentPage = page;
       page.iframe?.addEventListener("load", onRootIframeLoad);
     }
@@ -283,10 +280,8 @@ export const useCxChapterLogic = () => {
               search: (question, searchContext) => getAnswer(question, { ...searchContext, skipDelay: true }),
               similarityThreshold: () => Number(configStore.otherParams.params.find((param) => param.name.includes("相似"))?.value ?? 85),
               publishQuestion: (question) => {
-                configStore.menuIndex = ANSWER_TAB_NAME;
-                const row = vue.reactive(question);
-                questionStore.addQuestion(row);
-                return row;
+                questionStore.addQuestion(question);
+                return question;
               },
               onRelease: () => {
                 if (mediaElement?.ended)
@@ -312,7 +307,6 @@ export const useCxChapterLogic = () => {
   const processWork = async (iframe, iframeDocument, iframeWindow, context) => {
     if (!context.isCurrent())
       return;
-    configStore.menuIndex = ANSWER_TAB_NAME;
     logStore.addLog("发现一个作业，正在解析", "warning");
     if (iframeDocument.documentElement.innerText.includes("已完成") || iframeDocument.documentElement.innerText.includes("待批阅")) {
       logStore.addLog("作业已经完成，跳过", "success");
@@ -417,7 +411,6 @@ export const useCxChapterLogic = () => {
     if (iframeSrc.includes("javascript:"))
       return;
     if (isFinishedTask(iframe)) {
-      configStore.menuIndex = iframeSrc.includes("api/work") ? ANSWER_TAB_NAME : HOME_TAB_NAME;
       if (iframeSrc.includes("video") || iframeSrc.includes("audio")) {
         iframeDocument.documentElement.querySelector("video, audio")?.pause();
       }
@@ -431,7 +424,6 @@ export const useCxChapterLogic = () => {
       } else {
         const ansJobIcon = iframe.parentElement?.querySelector(".ans-job-icon");
         if (ansJobIcon) {
-          configStore.menuIndex = HOME_TAB_NAME;
           if (iframeSrc.includes("video")) {
             return processMedia("video", iframe, iframeDocument, context);
           }
@@ -474,11 +466,11 @@ export const useCxChapterLogic = () => {
   const intervalId = setInterval(processIframeTask, 500);
   const observer = new MutationObserver(() => processIframeTask());
   observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
-  vue.onBeforeUnmount(() => {
+  window.addEventListener("beforeunload", () => {
     disposed = true;
     clearInterval(intervalId);
     observer.disconnect();
     currentPage?.iframe?.removeEventListener("load", onRootIframeLoad);
     chapterController.abort();
-  });
+  }, { once: true });
 };

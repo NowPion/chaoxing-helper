@@ -37,13 +37,7 @@ await build({
   platform: "browser",
   target: ["chrome110"],
   outfile: path.join(outDir, "content-main.js"),
-  loader: { ".css": "text", ".png": "dataurl", ".json": "json" },
-  define: {
-    "process.env.NODE_ENV": '"production"',
-    "__VUE_OPTIONS_API__": "true",
-    "__VUE_PROD_DEVTOOLS__": "false",
-    "__VUE_PROD_HYDRATION_MISMATCH_DETAILS__": "false"
-  },
+  loader: { ".json": "json" },
   charset: "utf8",
   minify: true
 });

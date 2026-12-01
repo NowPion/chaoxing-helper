@@ -1,13 +1,23 @@
-import { ElementPlus, pinia, vue } from "./globals.js";
-import { getResourceText, onExternalConfigChange, pageWindow, whenStorageReady } from "./runtime/bridge-client.js";
+import { getAnswer } from "./ai/client.js";
+import { getAnswerValues } from "./ai/parser.js";
+import { useCxChapterLogic } from "./platforms/chaoxing/chapter.js";
+import { useCxExamLogic } from "./platforms/chaoxing/exam.js";
+import { useCxWorkLogic } from "./platforms/chaoxing/work.js";
+import { useZhsAnswerLogic } from "./platforms/zhihuishu/answer.js";
 import { hookError, hookWebpack } from "./platforms/zhihuishu/hooks.js";
-import { useConfigStore } from "./stores/config.js";
-import layoutCss from "./styles/layout.css";
-import { App } from "./ui/MainPanel.js";
+import {
+  onExternalConfigChange,
+  onRetryFailedRequest,
+  pageWindow,
+  pushTabState,
+  whenStorageReady
+} from "./runtime/bridge-client.js";
+import { applyExternalConfig, useConfigStore } from "./stores/config.js";
+import { onLogChange, useLogStore } from "./stores/log.js";
+import { onQuestionChange, useQuestionStore } from "./stores/question.js";
 
 const BOOTSTRAP_INTERVAL = 100;
 const COMPLETE_READY_STATE = "complete";
-const ELEMENT_PLUS_STYLE_RESOURCE = "ElementPlusStyle";
 
 const currentUrl = pageWindow.location.href;
 if (currentUrl.includes("zhihuishu.com")) {
@@ -15,53 +25,107 @@ if (currentUrl.includes("zhihuishu.com")) {
   hookError();
 }
 
-const createStyleSheet = (cssText) => {
-  const sheet = new CSSStyleSheet();
-  sheet.replaceSync(cssText);
-  return sheet;
-};
-
-const createShadowMountNode = () => {
-  const shadowHost = document.createElement("div");
-  const mountNode = document.createElement("div");
-  const shadowRoot = shadowHost.attachShadow({ mode: "closed" });
-  document.body.append(shadowHost);
-  shadowRoot.appendChild(mountNode);
-  shadowRoot.adoptedStyleSheets = [
-    createStyleSheet(getResourceText(ELEMENT_PLUS_STYLE_RESOURCE)),
-    createStyleSheet(layoutCss)
-  ];
-  return mountNode;
-};
-
-const mountApp = () => {
-  const app = vue.createApp(App);
-  const piniaInstance = pinia.createPinia();
-  app.use(piniaInstance);
-  app.use(ElementPlus);
-  app.mount(createShadowMountNode());
-
-  onExternalConfigChange((serialized) => {
-    try {
-      const next = JSON.parse(serialized);
-      const nextApi = next?.queryApis?.[0];
-      if (!nextApi)
-        return;
-      const store = useConfigStore(piniaInstance);
-      const currentApi = store.queryApis?.[0];
-      if (!currentApi)
-        return;
-      if (typeof nextApi.url === "string" && currentApi.url !== nextApi.url)
-        currentApi.url = nextApi.url;
-      if (typeof nextApi.token === "string" && currentApi.token !== nextApi.token)
-        currentApi.token = nextApi.token;
-      if (typeof nextApi.model === "string" && currentApi.model !== nextApi.model)
-        currentApi.model = nextApi.model;
-      if (typeof nextApi.enableVision === "boolean" && currentApi.enableVision !== nextApi.enableVision)
-        currentApi.enableVision = nextApi.enableVision;
-    } catch {
-    }
+const syncTabStateToPopup = () => {
+  const configStore = useConfigStore();
+  const logStore = useLogStore();
+  const questionStore = useQuestionStore();
+  pushTabState({
+    platform: configStore.platformName,
+    platformLabel: configStore.platformParams[configStore.platformName]?.name || "网课助手",
+    url: window.location.href,
+    updatedAt: Date.now(),
+    logs: logStore.logList.slice(-60),
+    questions: questionStore.questionList.map((q) => ({
+      title: String(q.searchText?.stem || q.title || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
+      type: String(q.type || ""),
+      answerStatus: q.answerStatus ?? (q.answer?.length ? "success" : "pending"),
+      answer: Array.isArray(q.answer) ? q.answer.map(String) : []
+    }))
   });
+};
+
+let syncTimer = null;
+const scheduleStateSync = () => {
+  if (syncTimer !== null)
+    return;
+  syncTimer = setTimeout(() => {
+    syncTimer = null;
+    syncTabStateToPopup();
+  }, 120);
+};
+
+const retryFailedQuestionsInPage = async () => {
+  const questionStore = useQuestionStore();
+  const logStore = useLogStore();
+  const failed = questionStore.questionList.filter(
+    (q) => (q.answerStatus ?? (q.answer?.length ? "success" : "pending")) === "error"
+  );
+  if (!failed.length) {
+    return { total: 0, succeeded: 0 };
+  }
+  let succeeded = 0;
+  logStore.addLog(`开始重试 ${failed.length} 道失败题目…`, "primary");
+  for (const question of failed) {
+    question.answerStatus = "searching";
+    question.answer = [];
+    questionStore.notify();
+    const answerData = await getAnswer(question, { skipDelay: true, bypassCache: true });
+    const values = getAnswerValues(answerData, question);
+    if (values?.length) {
+      question.answer = values;
+      question.answerStatus = "success";
+      try {
+        question._fillFn?.(question);
+      } catch {
+      }
+      succeeded += 1;
+      logStore.addLog(`重试作答成功（${answerData.meta?.model || "AI 模型"}）`, "success");
+    } else {
+      question.answerStatus = "error";
+      question.answer = [answerData.error?.message || "未查询到答案"];
+    }
+    questionStore.notify();
+  }
+  logStore.addLog(`失败题重试完成：成功 ${succeeded}/${failed.length} 道`, succeeded === failed.length ? "success" : "warning");
+  return { total: failed.length, succeeded };
+};
+
+const bootstrap = () => {
+  const configStore = useConfigStore();
+  const logStore = useLogStore();
+  const url = window.location.href;
+
+  if (url.includes("chaoxing"))
+    configStore.platformName = "cx";
+  else if (url.includes("zhihuishu"))
+    configStore.platformName = "zhs";
+
+  onLogChange(scheduleStateSync);
+  onQuestionChange(scheduleStateSync);
+  onExternalConfigChange(applyExternalConfig);
+  onRetryFailedRequest(retryFailedQuestionsInPage);
+
+  document.querySelector("li>a.experience:not([onclick])")?.click();
+
+  const urlLogicPairs = [
+    { keyword: "/mycourse/studentstudy", logic: useCxChapterLogic },
+    { keyword: "/mooc2/work/dowork", logic: useCxWorkLogic },
+    { keyword: "/exam-ans/exam", logic: useCxExamLogic },
+    {
+      keyword: "mycourse/stu?courseid",
+      logic: () => {
+        logStore.addLog("当前为课程首页，请进入章节或答题页面使用", "warning");
+      }
+    },
+    { keyword: "/stuExamWeb.html", logic: useZhsAnswerLogic }
+  ];
+
+  const matchedPair = urlLogicPairs.find(({ keyword }) => url.includes(keyword));
+  if (matchedPair) {
+    logStore.addLog("扩展已启动（后台静默运行，无悬浮框）", "primary");
+    matchedPair.logic();
+    syncTabStateToPopup();
+  }
 };
 
 const waitForDocumentComplete = () => new Promise((resolve) => {
@@ -75,4 +139,4 @@ const waitForDocumentComplete = () => new Promise((resolve) => {
   }, BOOTSTRAP_INTERVAL);
 });
 
-Promise.all([waitForDocumentComplete(), whenStorageReady()]).then(mountApp);
+Promise.all([waitForDocumentComplete(), whenStorageReady()]).then(bootstrap);

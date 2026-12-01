@@ -1,5 +1,6 @@
-// MV3 Background Service Worker: proxies OpenAI-compatible API requests & course image fetches without CORS issues
+// MV3 Background Service Worker: proxies OpenAI-compatible API requests, course images & per-tab status
 const activeControllers = new Map();
+const TAB_STATE_PREFIX = "tab_state_";
 
 const arrayBufferToBase64 = (buffer) => {
   const bytes = new Uint8Array(buffer);
@@ -11,9 +12,48 @@ const arrayBufferToBase64 = (buffer) => {
   return btoa(binary);
 };
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+chrome.tabs.onRemoved.addListener((tabId) => {
+  chrome.storage.session?.remove(`${TAB_STATE_PREFIX}${tabId}`);
+});
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message !== "object")
     return false;
+
+  if (message.type === "tab-state-update") {
+    const tabId = sender.tab?.id;
+    if (tabId !== undefined && message.state) {
+      chrome.storage.session?.set({ [`${TAB_STATE_PREFIX}${tabId}`]: message.state });
+      const failedCount = Array.isArray(message.state.questions)
+        ? message.state.questions.filter((q) => q.answerStatus === "error").length
+        : 0;
+      const doneCount = Array.isArray(message.state.questions)
+        ? message.state.questions.filter((q) => q.answerStatus === "success").length
+        : 0;
+      if (failedCount > 0) {
+        chrome.action.setBadgeText({ tabId, text: `!${failedCount}` });
+        chrome.action.setBadgeBackgroundColor({ tabId, color: "#dc2626" });
+      } else if (doneCount > 0) {
+        chrome.action.setBadgeText({ tabId, text: String(doneCount) });
+        chrome.action.setBadgeBackgroundColor({ tabId, color: "#15803d" });
+      } else {
+        chrome.action.setBadgeText({ tabId, text: "" });
+      }
+    }
+    return false;
+  }
+
+  if (message.type === "get-tab-state") {
+    const tabId = message.tabId;
+    if (tabId === undefined) {
+      sendResponse({ state: null });
+      return false;
+    }
+    chrome.storage.session?.get([`${TAB_STATE_PREFIX}${tabId}`], (items) => {
+      sendResponse({ state: items?.[`${TAB_STATE_PREFIX}${tabId}`] || null });
+    });
+    return true;
+  }
 
   if (message.type === "http-abort") {
     const entry = activeControllers.get(message.id);

@@ -1,17 +1,16 @@
-import elementPlusCss from "element-plus/dist/index.css";
 import ttfTableData from "../../assets/table.json";
 
 const TO_BRIDGE_EVENT = "cx-helper:to-bridge";
 const TO_MAIN_EVENT = "cx-helper:to-main";
 
 const resources = {
-  ElementPlusStyle: elementPlusCss,
   ttf: JSON.stringify(ttfTableData)
 };
 
 const memoryStore = Object.create(null);
 const pendingRequests = new Map();
 const configListeners = new Set();
+const retryListeners = new Set();
 let reqSeq = 0;
 let storageReady = false;
 let resolveStorageReady;
@@ -69,6 +68,18 @@ if (typeof window !== "undefined") {
       return;
     }
 
+    if (detail.type === "retry-failed") {
+      Promise.all(Array.from(retryListeners).map((fn) => Promise.resolve().then(() => fn())))
+        .then((results) => {
+          const summary = results.find((item) => item && typeof item === "object") || { total: 0, succeeded: 0 };
+          postToBridge({ type: "retry-failed-result", requestId: detail.requestId, ...summary });
+        })
+        .catch(() => {
+          postToBridge({ type: "retry-failed-result", requestId: detail.requestId, total: 0, succeeded: 0 });
+        });
+      return;
+    }
+
     if (detail.type === "http-response") {
       const entry = pendingRequests.get(detail.id);
       if (!entry)
@@ -106,6 +117,15 @@ export const whenStorageReady = () => storageReadyPromise;
 export const onExternalConfigChange = (listener) => {
   configListeners.add(listener);
   return () => configListeners.delete(listener);
+};
+
+export const onRetryFailedRequest = (listener) => {
+  retryListeners.add(listener);
+  return () => retryListeners.delete(listener);
+};
+
+export const pushTabState = (state) => {
+  postToBridge({ type: "tab-state-update", state });
 };
 
 export const getResourceText = (name) => resources[name] ?? "";

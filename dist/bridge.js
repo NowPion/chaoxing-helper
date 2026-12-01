@@ -3,6 +3,8 @@
   const TO_BRIDGE_EVENT = "cx-helper:to-bridge";
   const TO_MAIN_EVENT = "cx-helper:to-main";
   const STORAGE_KEYS = ["config", "globalConfig", "local_ai_answer_cache_v1"];
+  const pendingRetryResponses = new Map();
+  let retrySeq = 0;
 
   const sendToMain = (detail) => {
     window.dispatchEvent(new CustomEvent(TO_MAIN_EVENT, { detail }));
@@ -32,6 +34,23 @@
     }
   });
 
+  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (message?.type === "retry-failed") {
+      const requestId = `retry_${Date.now()}_${++retrySeq}`;
+      pendingRetryResponses.set(requestId, sendResponse);
+      sendToMain({ type: "retry-failed", requestId });
+      setTimeout(() => {
+        const responder = pendingRetryResponses.get(requestId);
+        if (responder) {
+          pendingRetryResponses.delete(requestId);
+          responder({ total: 0, succeeded: 0, timedOut: true });
+        }
+      }, 12e4);
+      return true;
+    }
+    return false;
+  });
+
   window.addEventListener(TO_BRIDGE_EVENT, (event) => {
     const detail = event?.detail;
     if (!detail || typeof detail !== "object")
@@ -45,6 +64,22 @@
     if (detail.type === "storage-set") {
       if (typeof detail.key === "string") {
         chrome.storage.local.set({ [detail.key]: detail.value });
+      }
+      return;
+    }
+
+    if (detail.type === "tab-state-update") {
+      chrome.runtime.sendMessage({ type: "tab-state-update", state: detail.state }, () => {
+        void chrome.runtime.lastError;
+      });
+      return;
+    }
+
+    if (detail.type === "retry-failed-result") {
+      const responder = pendingRetryResponses.get(detail.requestId);
+      if (responder) {
+        pendingRetryResponses.delete(detail.requestId);
+        responder({ total: detail.total || 0, succeeded: detail.succeeded || 0 });
       }
       return;
     }
@@ -83,6 +118,5 @@
     }
   });
 
-  // Push initial storage immediately on document_start
   pushInitialStorage();
 })();

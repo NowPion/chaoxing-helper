@@ -1,15 +1,25 @@
-import { pinia } from "../globals.js";
+const stateListeners = new Set();
 
-export const useQuestionStore = pinia.defineStore("questionStore", {
-  state: () => ({
-    questionList: []
-  }),
-  actions: {
-    addQuestion(question) {
-      this.questionList.push(question);
-    },
-    clearQuestion() {
-      this.questionList = [];
-    }
-  }
-});
+const notify = () => {
+  stateListeners.forEach((fn) => fn());
+};
+
+const questionStore = {
+  questionList: [],
+  addQuestion(question) {
+    this.questionList.push(question);
+    notify();
+  },
+  clearQuestion() {
+    this.questionList = [];
+    notify();
+  },
+  notify
+};
+
+export const onQuestionChange = (listener) => {
+  stateListeners.add(listener);
+  return () => stateListeners.delete(listener);
+};
+
+export const useQuestionStore = () => questionStore;
