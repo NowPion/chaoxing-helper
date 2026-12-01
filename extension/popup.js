@@ -11,7 +11,7 @@ const FREE_PROVIDER_PRESETS = [
     label: "智谱 GLM（免费）",
     url: "https://open.bigmodel.cn/api/paas/v4",
     model: "glm-4-flash",
-    docsUrl: "https://open.bigmodel.cn/usercenter/apikeys"
+    docsUrl: "https://open.bigmodel.cn/"
   },
   {
     id: "siliconflow",
@@ -25,7 +25,7 @@ const FREE_PROVIDER_PRESETS = [
     label: "魔搭 ModelScope",
     url: "https://api-inference.modelscope.cn/v1",
     model: "Qwen/Qwen2.5-72B-Instruct",
-    docsUrl: "https://modelscope.cn/my/myaccesstoken"
+    docsUrl: "https://www.modelscope.cn/my/access/token"
   },
   {
     id: "gemini",
