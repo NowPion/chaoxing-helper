@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "pack": "npm run build && mkdir -p release && rm -f release/chaoxing-helper-v$npm_package_version.zip && (cd dist && zip -r -X ../release/chaoxing-helper-v$npm_package_version.zip . -x '*.DS_Store')",
     "test": "node --test tests/*.test.mjs"
   },
   "license": "MIT",
