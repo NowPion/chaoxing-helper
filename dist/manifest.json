@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "超星学习通｜知到智慧树网课助手 (AI 答题)",
   "short_name": "chaoxing-helper",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "超星学习通与知到智慧树网课辅助 Chrome 扩展，支持任意 OpenAI 兼容模型自动答题、多模态图片识图与本地缓存。",
   "icons": {
     "16": "icons/icon16.png",

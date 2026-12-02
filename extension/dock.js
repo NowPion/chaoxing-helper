@@ -178,6 +178,7 @@ export function createDockController({ isContextValid }) {
   let minimized = false;
   let fabPos = null;
   let lastDesiredHeight = DEFAULT_FRAME_HEIGHT;
+  let frameLoaded = false;
   let destroyed = false;
   let extensionOrigin = "";
 
@@ -187,6 +188,15 @@ export function createDockController({ isContextValid }) {
     const maxHeight = Math.max(MIN_FRAME_HEIGHT, window.innerHeight - VIEWPORT_MARGIN);
     const clamped = Math.min(Math.max(lastDesiredHeight, MIN_FRAME_HEIGHT), maxHeight);
     frameEl.style.height = `${clamped}px`;
+  };
+
+  const requestFrameMeasure = () => {
+    if (!frameLoaded || !frameEl?.contentWindow || !extensionOrigin)
+      return;
+    try {
+      frameEl.contentWindow.postMessage({ source: DOCK_MESSAGE_SOURCE, type: "measure" }, extensionOrigin);
+    } catch {
+    }
   };
 
   const applyFabPosition = () => {
@@ -223,10 +233,7 @@ export function createDockController({ isContextValid }) {
       applyFabPosition();
     } else {
       applyFrameHeight();
-      try {
-        frameEl?.contentWindow?.postMessage({ source: DOCK_MESSAGE_SOURCE, type: "measure" }, extensionOrigin || "*");
-      } catch {
-      }
+      requestFrameMeasure();
     }
   };
 
@@ -371,10 +378,16 @@ export function createDockController({ isContextValid }) {
     panelEl = document.createElement("div");
     panelEl.className = "dock-panel";
 
+    frameLoaded = false;
     frameEl = document.createElement("iframe");
     frameEl.className = "dock-frame";
-    frameEl.src = popupUrl;
     frameEl.title = "chaoxing-helper";
+    frameEl.addEventListener("load", () => {
+      frameLoaded = true;
+      if (!minimized)
+        requestFrameMeasure();
+    });
+    frameEl.src = popupUrl;
     panelEl.appendChild(frameEl);
 
     fabEl = document.createElement("button");

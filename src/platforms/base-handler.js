@@ -60,6 +60,80 @@ export class BaseQuestionHandler {
     return bestScore >= this.getAnswerSimilarityThreshold() ? bestElement : null;
   }
 
+  matchOptionByQuestion(question, answer) {
+    const optionElements = Array.isArray(question?.optionElements) && question.optionElements.length
+      ? question.optionElements
+      : Object.values(question?.options || {});
+    if (!optionElements.length)
+      return null;
+    const optionsText = Array.isArray(question?.optionsText) ? question.optionsText : Object.keys(question?.options || {});
+    const searchOptions = Array.isArray(question?.searchText?.options) ? question.searchText.options : [];
+    const raw = String(answer ?? "").trim();
+    if (!raw)
+      return null;
+
+    const pureLetter = raw.match(/^(?:正确选项|正确答案|选项|答案|选择|选)?\s*[:：]?\s*([A-Z])\s*[.．、:：\]\)]?$/i);
+    if (pureLetter) {
+      const idx = pureLetter[1].toUpperCase().charCodeAt(0) - 65;
+      if (idx >= 0 && idx < optionElements.length)
+        return optionElements[idx];
+    }
+
+    const prefixed = raw.match(/^\s*([A-Z])\s*[.．、:：\]\)]\s*(.+)$/i);
+    const strippedRaw = prefixed ? prefixed[2].trim() : raw;
+    const normalizedAnswer = this.normalizeOptionMatchText(strippedRaw);
+    if (!normalizedAnswer)
+      return null;
+
+    if (prefixed) {
+      const idx = prefixed[1].toUpperCase().charCodeAt(0) - 65;
+      if (idx >= 0 && idx < optionElements.length) {
+        const normOpt = this.normalizeOptionMatchText(optionsText[idx] || "");
+        const normSearch = this.normalizeOptionMatchText(searchOptions[idx] || "");
+        if (normOpt === normalizedAnswer || normSearch === normalizedAnswer)
+          return optionElements[idx];
+      }
+    }
+
+    let bestIndex = -1;
+    let bestScore = -1;
+    const normalizedCandidates = optionElements.map((_, idx) => ({
+      opt: this.normalizeOptionMatchText(optionsText[idx] || ""),
+      search: this.normalizeOptionMatchText(searchOptions[idx] || "")
+    }));
+
+    normalizedCandidates.forEach((cand, idx) => {
+      const score = Math.max(
+        this.calculateTextSimilarity(cand.opt, normalizedAnswer),
+        this.calculateTextSimilarity(cand.search, normalizedAnswer)
+      );
+      if (score > bestScore) {
+        bestScore = score;
+        bestIndex = idx;
+      }
+    });
+
+    if (bestIndex >= 0 && bestScore >= this.getAnswerSimilarityThreshold()) {
+      return optionElements[bestIndex];
+    }
+
+    // Unambiguous containment fallback when model slightly trims or expands option text
+    if (normalizedAnswer.length >= 2) {
+      const containMatches = [];
+      normalizedCandidates.forEach((cand, idx) => {
+        const hitOpt = cand.opt.length >= 2 && (cand.opt.includes(normalizedAnswer) || normalizedAnswer.includes(cand.opt));
+        const hitSearch = cand.search.length >= 2 && (cand.search.includes(normalizedAnswer) || normalizedAnswer.includes(cand.search));
+        if (hitOpt || hitSearch)
+          containMatches.push(idx);
+      });
+      if (containMatches.length === 1) {
+        return optionElements[containMatches[0]];
+      }
+    }
+
+    return null;
+  }
+
   inferQuestionTypeByStructure(questionElement, optionElements, optionTexts) {
     if (this.hasCheckboxControl(questionElement, optionElements))
       return "1";

@@ -332,31 +332,43 @@ export const useCxChapterLogic = () => {
     }
     decrypt(iframeDocument);
     logStore.addLog("题目列表获取成功", "primary");
-    const correctRate = await new CxQuestionHandler("zj", iframe).init(context.isCurrent);
+    const handler = new CxQuestionHandler("zj", iframe);
+    const correctRate = await handler.init(context.isCurrent);
     if (!context.isCurrent())
       return;
+    await sleep(0.5);
+    if (!context.isCurrent())
+      return;
+    const unansweredCount = handler.getUnansweredCount();
     iframeWindow.alert = () => {};
     if (configStore.platformParams.cx.parts[0].params[0].value) {
-      logStore.addLog("自动提交已开启，尝试提交", "primary");
-      if (correctRate < Number(configStore.otherParams.params[1].value)) {
+      logStore.addLog("自动提交已开启，正在校验作答完整性", "primary");
+      if (!handler.questions.length) {
+        logStore.addLog("未识别到可提交的题目，跳过自动提交", "warning");
+        return;
+      }
+      if (unansweredCount > 0) {
+        logStore.addLog(`检测到还有 ${unansweredCount} 道题未成功勾选答案，为避免空白交卷已自动暂存`, "danger");
+        await iframeWindow.noSubmit?.();
+      } else if (correctRate < Number(configStore.otherParams.params[1].value)) {
         logStore.addLog(`正确率小于${configStore.otherParams.params[1].value}%，暂存`, "danger");
-        await iframeWindow.noSubmit();
+        await iframeWindow.noSubmit?.();
       } else {
-        logStore.addLog(`正确率大于${configStore.otherParams.params[1].value}%，提交`, "success");
-        await iframeWindow.btnBlueSubmit();
+        logStore.addLog(`全部题目已勾选且正确率达标（${Math.round(correctRate)}%），提交`, "success");
+        await iframeWindow.btnBlueSubmit?.();
         if (!context.isCurrent())
           return;
-        await sleep(configStore.otherParams.params[0].value / 2);
+        await sleep(Math.max(0.5, Number(configStore.otherParams.params[0].value) / 2));
         if (!context.isCurrent())
           return;
-        await iframeWindow.submitCheckTimes();
+        await iframeWindow.submitCheckTimes?.();
         if (!context.isCurrent())
           return;
         logStore.addLog("提交成功", "success");
       }
     } else {
       logStore.addLog("未开启自动提交，暂存", "primary");
-      await iframeWindow.noSubmit();
+      await iframeWindow.noSubmit?.();
     }
     if (context.isCurrent())
       logStore.addLog("作业已完成", "success");

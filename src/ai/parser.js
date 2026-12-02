@@ -51,6 +51,12 @@ export const parseAiAnswerValues = (rawText, question) => {
   const options = (Array.isArray(textOptions) && textOptions.length
     ? textOptions
     : Array.isArray(searchOptions) ? searchOptions : []).map((item) => String(item ?? "").trim());
+  const maxLetterCode = options.length > 0 ? 65 + options.length - 1 : 90;
+  const isValidOptionLetters = (letters) => {
+    const clean = letters.replace(/[\s,，、;/|]+/g, "").toUpperCase();
+    return /^[A-Z]+$/.test(clean) && Array.from(clean).every((ch) => ch.charCodeAt(0) >= 65 && ch.charCodeAt(0) <= maxLetterCode);
+  };
+
   const { parsed, stripped } = extractJsonCandidate(String(rawText || ""));
   let rawValues = [];
   if (isObject(parsed)) {
@@ -66,8 +72,12 @@ export const parseAiAnswerValues = (rawText, question) => {
     if (kind === "judgement") {
       rawValues = [stripped];
     } else if ((kind === "single" || kind === "multiple") && options.length > 0) {
-      const letterMatch = stripped.match(/(?:答案|正确选项|选择)?\s*[:：]?\s*([A-Z](?:[\s,，、/]*[A-Z])*)/i);
-      rawValues = letterMatch ? [letterMatch[1]] : stripped.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      const labeledMatch = stripped.match(/(?:答案|正确选项|正确答案|选项|选择|选|answer(?:\s+is)?)\s*[:：为是]?\s*([A-Z](?:[\s,，、;/|]*[A-Z])*)\b/i);
+      const standaloneMatch = stripped.match(/^\s*([A-Z](?:[\s,，、;/|]*[A-Z])*)\s*[.．、:：\]\)]?\s*$/im);
+      const matchedLetters = (labeledMatch && isValidOptionLetters(labeledMatch[1]))
+        ? labeledMatch[1]
+        : (standaloneMatch && isValidOptionLetters(standaloneMatch[1])) ? standaloneMatch[1] : null;
+      rawValues = matchedLetters ? [matchedLetters] : stripped.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
     } else if (kind === "blank") {
       const blankCount = countBlankFields(question);
       rawValues = blankCount > 1
@@ -83,6 +93,13 @@ export const parseAiAnswerValues = (rawText, question) => {
 
   if (kind === "judgement") {
     for (const item of items) {
+      const pureLetter = item.match(/^(?:选项|答案|选)?\s*[:：]?\s*([AB])\s*[.．、:：\]\)]?$/i);
+      if (pureLetter && options.length === 2) {
+        const idx = pureLetter[1].toUpperCase().charCodeAt(0) - 65;
+        const mappedToken = extractJudgementToken(null, searchOptions[idx] || options[idx]);
+        if (mappedToken)
+          return [mappedToken];
+      }
       const token = extractJudgementToken(null, item);
       if (token)
         return [token];
@@ -95,26 +112,23 @@ export const parseAiAnswerValues = (rawText, question) => {
   }
 
   if ((kind === "single" || kind === "multiple") && options.length > 0) {
-    const maxLetterCode = 65 + options.length - 1;
     const expanded = [];
     for (const item of items) {
-      if (kind === "multiple") {
-        const compact = item.replace(/^(?:选项|答案)\s*[:：]?\s*/i, "").trim();
-        const packed = compact.replace(/[\s,，、;/|]+/g, "");
-        if (/^[A-Z]{2,}$/i.test(packed) && Array.from(packed.toUpperCase()).every((ch) => ch.charCodeAt(0) <= maxLetterCode)) {
-          expanded.push(...Array.from(packed.toUpperCase()));
-          continue;
-        }
+      const compact = item.replace(/^(?:正确选项|正确答案|选项|答案|选择|选)\s*[:：]?\s*/i, "").trim();
+      const packed = compact.replace(/[\s,，、;/|]+/g, "");
+      if (kind === "multiple" && /^[A-Z]{2,}$/i.test(packed) && Array.from(packed.toUpperCase()).every((ch) => ch.charCodeAt(0) <= maxLetterCode)) {
+        expanded.push(...Array.from(packed.toUpperCase()));
+        continue;
       }
       expanded.push(item);
     }
     const mapped = [];
     for (const item of expanded) {
-      const pureLetter = item.match(/^(?:选项|答案)?\s*[:：]?\s*([A-Z])\s*[.．、:：\]\)]?$/i);
+      const pureLetter = item.match(/^(?:正确选项|正确答案|选项|答案|选择|选)?\s*[:：]?\s*([A-Z])\s*[.．、:：\]\)]?$/i);
       if (pureLetter) {
         const idx = pureLetter[1].toUpperCase().charCodeAt(0) - 65;
         if (idx >= 0 && idx < options.length) {
-          mapped.push(options[idx]);
+          mapped.push(options[idx] || String.fromCharCode(65 + idx));
           continue;
         }
       }
@@ -123,7 +137,7 @@ export const parseAiAnswerValues = (rawText, question) => {
         const idx = prefixed[1].toUpperCase().charCodeAt(0) - 65;
         const tail = prefixed[2].trim();
         if (idx >= 0 && idx < options.length && (options[idx] === tail || options[idx].includes(tail) || tail.includes(options[idx]))) {
-          mapped.push(options[idx]);
+          mapped.push(options[idx] || String.fromCharCode(65 + idx));
           continue;
         }
         mapped.push(tail);

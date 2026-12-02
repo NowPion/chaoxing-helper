@@ -73,13 +73,24 @@ const retryFailedQuestionsInPage = async () => {
     const values = getAnswerValues(answerData, question);
     if (values?.length) {
       question.answer = values;
-      question.answerStatus = "success";
-      try {
-        question._fillFn?.(question);
-      } catch {
+      let filled = true;
+      if (typeof question._fillFn === "function") {
+        try {
+          const res = await question._fillFn(question);
+          filled = res !== false;
+        } catch {
+          filled = false;
+        }
       }
-      succeeded += 1;
-      logStore.addLog(`重试作答成功（${answerData.meta?.model || "AI 模型"}）`, "success");
+      if (filled) {
+        question.answerStatus = "success";
+        succeeded += 1;
+        logStore.addLog(`重试作答并勾选成功（${answerData.meta?.model || "AI 模型"}）`, "success");
+      } else {
+        question.answerStatus = "error";
+        question.answer = [`未能匹配或勾选页面选项（返回：${values.join(" | ")}）`];
+        logStore.addLog("重试未能勾选页面选项，请手动检查该题", "danger");
+      }
     } else {
       question.answerStatus = "error";
       question.answer = [answerData.error?.message || "未查询到答案"];
@@ -122,7 +133,7 @@ const bootstrap = () => {
 
   const matchedPair = urlLogicPairs.find(({ keyword }) => url.includes(keyword));
   if (matchedPair) {
-    logStore.addLog("扩展已启动（后台静默运行，无悬浮框）", "primary");
+    logStore.addLog("扩展已启动", "primary");
     matchedPair.logic();
     syncTabStateToPopup();
   }

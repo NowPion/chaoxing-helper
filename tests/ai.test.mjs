@@ -8,6 +8,8 @@ import { useQuestionStore } from "../src/stores/question.js";
 import { sanitizeDisplayHtml } from "../src/utils/dom.js";
 import { buildCandidateCombinations } from "../src/platforms/chaoxing/video-quiz.js";
 import { clampPlaybackRate } from "../src/platforms/chaoxing/video-speed.js";
+import { BaseQuestionHandler } from "../src/platforms/base-handler.js";
+import { CxQuestionHandler } from "../src/platforms/chaoxing/question-handler.js";
 import { VIDEO_SPEED_SETTING, createDefaultConfig, migrateConfig } from "../src/stores/config-schema.js";
 
 test("resolveOpenAiEndpoints normalizes base, /v1, and full chat URLs", () => {
@@ -149,4 +151,124 @@ test("video speed helpers clamp bounds and migrate config cleanly", () => {
   const migrated = migrateConfig({ version: "0.2.8" }, createDefaultConfig());
   const cxParams = migrated.platformParams.cx.parts[0].params;
   assert.equal(cxParams.find((p) => p.name === VIDEO_SPEED_SETTING)?.value, 1);
+});
+
+test("parseOpenAiResponse avoids matching English prose initials and maps judgement letters", () => {
+  const choiceQ = {
+    type: "0",
+    title: "TCP 属于哪一层？",
+    optionsText: ["物理层", "网络层", "传输层", "应用层"],
+    searchText: { stem: "TCP 属于哪一层？", options: ["物理层", "网络层", "传输层", "应用层"] }
+  };
+  const proseRes = parseOpenAiResponse({
+    model: "test-model",
+    choices: [{ message: { content: "The answer is C" } }]
+  }, 200, choiceQ, "auto");
+  assert.deepEqual(getAnswerValues(proseRes, choiceQ), ["传输层"]);
+
+  const judgeQ = {
+    type: "3",
+    title: "HTTP 默认端口是 80",
+    optionsText: ["A. 对", "B. 错"],
+    searchText: { stem: "HTTP 默认端口是 80", options: ["对", "错"] }
+  };
+  const letterJudgeRes = parseOpenAiResponse({
+    model: "test-model",
+    choices: [{ message: { content: '{"answers": ["B"]}' } }]
+  }, 200, judgeQ, "auto");
+  assert.deepEqual(getAnswerValues(letterJudgeRes, judgeQ), ["错"]);
+});
+
+test("CxQuestionHandler verifies DOM option selection and blocks blank submission on unmatched answers", async () => {
+  const makeOption = ({ text = "", data = "" } = {}) => {
+    let checked = false;
+    let ariaChecked = "false";
+    const spanChild = data ? {
+      getAttribute: (attr) => (attr === "data" ? data : null),
+      querySelector: () => (checked ? {} : null),
+      click: () => {
+        checked = true;
+      }
+    } : null;
+    return {
+      text,
+      isChecked: () => checked,
+      getAttribute: (attr) => (attr === "aria-checked" ? ariaChecked : (attr === "data" ? data : null)),
+      matches: () => false,
+      querySelector: (sel) => {
+        if (data && sel.includes(`span[data="${data}"]`))
+          return spanChild;
+        if (data && sel === "span.num_option, span.num_option_dx")
+          return spanChild;
+        if (checked && sel.includes(".check_answer"))
+          return {};
+        return null;
+      },
+      click: () => {
+        if (!data) {
+          checked = true;
+          ariaChecked = "true";
+        }
+      }
+    };
+  };
+
+  globalThis.document = globalThis.document || {};
+  const handler = new CxQuestionHandler("zy", { contentDocument: {}, contentWindow: {} });
+
+  const optA = makeOption({ text: "封装" });
+  const optB = makeOption({ text: "继承" });
+  const singleQ = {
+    element: {},
+    type: "0",
+    optionElements: [optA, optB],
+    optionsText: ["封装", "继承"],
+    options: { 封装: optA, 继承: optB },
+    searchText: { stem: "特性", options: ["封装", "继承"] },
+    answer: ["继承"],
+    answerStatus: "searching"
+  };
+
+  assert.equal(await handler.fillQuestion(singleQ), true);
+  assert.equal(optB.isChecked(), true);
+  singleQ.answerStatus = "success";
+  handler.liveQuestions = [singleQ];
+  assert.equal(handler.getUnansweredCount(), 0);
+
+  // Unmatched answer must return false and be counted as unanswered so it never submits blank
+  const optC = makeOption({ text: "多态" });
+  const optD = makeOption({ text: "抽象" });
+  const unmatchedQ = {
+    element: {},
+    type: "0",
+    optionElements: [optC, optD],
+    optionsText: ["多态", "抽象"],
+    options: { 多态: optC, 抽象: optD },
+    searchText: { stem: "特性2", options: ["多态", "抽象"] },
+    answer: ["完全无关的回答"],
+    answerStatus: "error"
+  };
+  assert.equal(await handler.fillQuestion(unmatchedQ), false);
+  assert.equal(optC.isChecked(), false);
+  assert.equal(optD.isChecked(), false);
+  handler.liveQuestions = [singleQ, unmatchedQ];
+  assert.equal(handler.getUnansweredCount(), 1);
+
+  // Judgement in zy mode using span[data="false"] (without aria-label="错选择")
+  const trueOpt = makeOption({ data: "true" });
+  const falseOpt = makeOption({ data: "false" });
+  const judgeQ = {
+    element: {},
+    type: "3",
+    optionElements: [trueOpt, falseOpt],
+    optionsText: ["对", "错"],
+    options: { 对: trueOpt, 错: falseOpt },
+    searchText: { stem: "判断题", options: ["对", "错"] },
+    answer: ["错"]
+  };
+  assert.equal(await handler.fillQuestion(judgeQ), true);
+  assert.equal(falseOpt.isChecked(), true);
+
+  const base = new BaseQuestionHandler();
+  assert.equal(base.matchOptionByQuestion(singleQ, "B"), optB);
 });

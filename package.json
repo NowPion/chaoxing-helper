@@ -1,6 +1,6 @@
 {
   "name": "chaoxing-helper",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "超星学习通 / 知到智慧树网课辅助 Chrome 扩展（支持任意 OpenAI 兼容模型自动答题与图片识图）",
   "type": "module",
   "scripts": {
