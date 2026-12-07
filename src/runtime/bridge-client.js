@@ -169,6 +169,6 @@ export const pageWindow = typeof window !== "undefined" ? window : globalThis;
 export const getExtensionInfo = () => ({
   name: "chaoxing-helper",
   author: "NowPion",
-  version: "0.3.0",
+  version: "0.3.2",
   description: "超星学习通 / 知到智慧树网课辅助 Chrome 扩展（支持 OpenAI 兼容模型自动答题与图片识图）"
 });

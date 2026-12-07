@@ -42,7 +42,7 @@ const mergeByLatestFields = (latestValue, storedValue) => {
   return storedValue === undefined ? cloneLatestValue(latestValue) : storedValue;
 };
 
-export const createDefaultConfig = (version = "0.3.0") => ({
+export const createDefaultConfig = (version = "0.3.2") => ({
   version,
   platformName: "cx",
   platformParams: {
