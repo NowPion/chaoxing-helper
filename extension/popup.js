@@ -14,6 +14,13 @@ const isDockMode = new URLSearchParams(window.location.search).get("mode") === "
 
 const FREE_PROVIDER_PRESETS = [
   {
+    id: "deepseek",
+    label: "DeepSeek（默认）",
+    url: "https://api.deepseek.com",
+    model: "deepseek-chat",
+    docsUrl: "https://platform.deepseek.com/api_keys"
+  },
+  {
     id: "zhipu",
     label: "智谱 GLM（免费）",
     url: "https://open.bigmodel.cn/api/paas/v4",
@@ -80,6 +87,14 @@ const testBtn = document.getElementById("testBtn");
 const clearCacheBtn = document.getElementById("clearCacheBtn");
 const modelChipsEl = document.getElementById("modelChips");
 const statusEl = document.getElementById("statusMsg");
+const keyGuideToggle = document.getElementById("keyGuideToggle");
+const keyGuidePanel = document.getElementById("keyGuidePanel");
+const guideImgButtons = Array.from(document.querySelectorAll(".guide-img-btn"));
+const imageLightbox = document.getElementById("imageLightbox");
+const lightboxTitle = document.getElementById("lightboxTitle");
+const lightboxImg = document.getElementById("lightboxImg");
+const lightboxOpenLink = document.getElementById("lightboxOpenLink");
+const lightboxCloseBtn = document.getElementById("lightboxCloseBtn");
 
 // Status Tab
 const statSuccessEl = document.getElementById("statSuccess");
@@ -469,6 +484,53 @@ toggleTokenBtn.addEventListener("click", () => {
   const showing = tokenInput.type === "text";
   tokenInput.type = showing ? "password" : "text";
   toggleTokenBtn.style.color = showing ? "" : "var(--brand)";
+});
+
+const closeLightbox = () => {
+  if (!imageLightbox || imageLightbox.hidden)
+    return;
+  imageLightbox.hidden = true;
+  lightboxImg.src = "";
+};
+
+if (keyGuideToggle && keyGuidePanel) {
+  keyGuideToggle.addEventListener("click", () => {
+    const willOpen = keyGuidePanel.hidden;
+    keyGuidePanel.hidden = !willOpen;
+    keyGuideToggle.classList.toggle("is-open", willOpen);
+    keyGuideToggle.setAttribute("aria-expanded", String(willOpen));
+    postDockHeight();
+  });
+}
+
+guideImgButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const src = btn.dataset.previewSrc || "";
+    if (!src || !imageLightbox)
+      return;
+    lightboxTitle.textContent = btn.dataset.previewTitle || "教程截图";
+    lightboxImg.src = src;
+    lightboxOpenLink.href = chrome?.runtime?.getURL ? chrome.runtime.getURL(src) : src;
+    imageLightbox.hidden = false;
+  });
+});
+
+if (lightboxCloseBtn) {
+  lightboxCloseBtn.addEventListener("click", closeLightbox);
+}
+
+if (imageLightbox) {
+  imageLightbox.addEventListener("click", (event) => {
+    if (event.target === imageLightbox) {
+      closeLightbox();
+    }
+  });
+}
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    closeLightbox();
+  }
 });
 
 urlInput.addEventListener("input", () => {

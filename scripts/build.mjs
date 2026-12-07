@@ -8,15 +8,20 @@ const rootDir = path.resolve(__dirname, "..");
 const extSrcDir = path.join(rootDir, "extension");
 const outDir = path.join(rootDir, "dist");
 const iconsOutDir = path.join(outDir, "icons");
+const guidesOutDir = path.join(outDir, "guides");
 
 fs.rmSync(outDir, { recursive: true, force: true });
 fs.mkdirSync(iconsOutDir, { recursive: true });
+fs.mkdirSync(guidesOutDir, { recursive: true });
 
 for (const file of ["manifest.json", "background.js", "popup.html", "popup.css"]) {
   fs.copyFileSync(path.join(extSrcDir, file), path.join(outDir, file));
 }
 for (const icon of ["icon16.png", "icon32.png", "icon48.png", "icon128.png"]) {
   fs.copyFileSync(path.join(rootDir, "assets/icons", icon), path.join(iconsOutDir, icon));
+}
+for (const guide of ["deepseek-recharge.png", "deepseek-apikey.png"]) {
+  fs.copyFileSync(path.join(rootDir, "assets/guides", guide), path.join(guidesOutDir, guide));
 }
 
 await build({

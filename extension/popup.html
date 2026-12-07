@@ -59,8 +59,8 @@
       <section class="panel" data-panel="ai">
         <div class="preset-block">
           <div class="preset-head">
-            <span class="section-label">免费平台快速填入</span>
-            <a id="presetDocsLink" class="docs-link" href="https://open.bigmodel.cn/" target="_blank" rel="noreferrer" hidden>获取免费 Key</a>
+            <span class="section-label">常用平台快速填入</span>
+            <a id="presetDocsLink" class="docs-link" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noreferrer" hidden>获取 Key</a>
           </div>
           <div id="presetList" class="preset-chips"></div>
         </div>
@@ -68,13 +68,86 @@
         <div class="card-block">
           <label class="field">
             <span class="label">接口地址</span>
-            <input id="apiUrl" type="text" placeholder="如 https://open.bigmodel.cn/api/paas/v4" />
+            <input id="apiUrl" type="text" placeholder="如 https://api.deepseek.com" />
           </label>
 
-          <label class="field">
-            <span class="label">API Key</span>
+          <div class="field">
+            <div class="field-head">
+              <label class="label" for="apiToken">API Key</label>
+              <button
+                id="keyGuideToggle"
+                type="button"
+                class="guide-trigger"
+                aria-expanded="false"
+                aria-controls="keyGuidePanel"
+              >
+                <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="8" cy="8" r="6.5" />
+                  <path d="M6.4 6.2a1.7 1.7 0 0 1 3.2.7c0 1.1-1.6 1.4-1.6 2.3" />
+                  <circle cx="8" cy="11.6" r="0.6" fill="currentColor" stroke="none" />
+                </svg>
+                <span>如何获取 Key？（图文教程）</span>
+                <svg class="guide-chevron" viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 6l4 4 4-4" />
+                </svg>
+              </button>
+            </div>
+
+            <div id="keyGuidePanel" class="key-guide" hidden>
+              <div class="key-guide-head">
+                <span class="key-guide-title">DeepSeek API Key 获取指引</span>
+                <a
+                  class="docs-link"
+                  href="https://platform.deepseek.com/api_keys"
+                  target="_blank"
+                  rel="noreferrer"
+                >前往 DeepSeek 平台 ↗</a>
+              </div>
+
+              <ol class="key-guide-steps">
+                <li class="key-guide-step">
+                  <div class="key-guide-step-text">
+                    <span class="step-badge">1</span>
+                    <span>
+                      登录
+                      <a href="https://platform.deepseek.com/usage" target="_blank" rel="noreferrer">DeepSeek 开放平台</a>，在「用量信息」页点击 <strong>去充值</strong> 充入少量余额（按量计费，几元即可用很久）。
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    class="guide-img-btn"
+                    data-preview-src="guides/deepseek-recharge.png"
+                    data-preview-title="步骤 1：进入用量信息页点击「去充值」"
+                    title="点击查看大图"
+                  >
+                    <img src="guides/deepseek-recharge.png" alt="DeepSeek 充值余额截图指引" loading="lazy" />
+                    <span class="guide-img-zoom">点击放大</span>
+                  </button>
+                </li>
+
+                <li class="key-guide-step">
+                  <div class="key-guide-step-text">
+                    <span class="step-badge">2</span>
+                    <span>
+                      点击左侧 <strong>API keys</strong>，再点击右上角 <strong>创建 API key</strong>，创建后<strong>立即复制</strong> <code>sk-</code> 密钥粘贴到下方输入框（仅创建时可见）。
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    class="guide-img-btn"
+                    data-preview-src="guides/deepseek-apikey.png"
+                    data-preview-title="步骤 2：进入 API keys 点击「创建 API key」"
+                    title="点击查看大图"
+                  >
+                    <img src="guides/deepseek-apikey.png" alt="DeepSeek 创建 API Key 截图指引" loading="lazy" />
+                    <span class="guide-img-zoom">点击放大</span>
+                  </button>
+                </li>
+              </ol>
+            </div>
+
             <div class="input-icon-wrap">
-              <input id="apiToken" type="password" placeholder="粘贴 API Key（本地免鉴权可留空）" />
+              <input id="apiToken" type="password" placeholder="粘贴 sk- 开头的 API Key（本地免鉴权可留空）" />
               <button id="toggleToken" type="button" class="icon-btn" title="显示或隐藏密钥" aria-label="显示或隐藏密钥">
                 <svg id="eyeIcon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
@@ -82,7 +155,7 @@
                 </svg>
               </button>
             </div>
-          </label>
+          </div>
 
           <label class="field">
             <span class="label">作答模型</span>
@@ -222,6 +295,18 @@
           </div>
         </div>
       </section>
+    </div>
+    <div id="imageLightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-label="教程截图大图预览">
+      <div class="lightbox-card">
+        <div class="lightbox-head">
+          <span id="lightboxTitle" class="lightbox-title"></span>
+          <div class="lightbox-actions">
+            <a id="lightboxOpenLink" class="docs-link" href="#" target="_blank" rel="noreferrer">新标签看原图 ↗</a>
+            <button id="lightboxCloseBtn" type="button" class="lightbox-close" aria-label="关闭预览">×</button>
+          </div>
+        </div>
+        <img id="lightboxImg" class="lightbox-img" src="" alt="教程大图" />
+      </div>
     </div>
     <script src="popup.js"></script>
   </body>

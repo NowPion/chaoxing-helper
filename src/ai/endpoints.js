@@ -1,5 +1,5 @@
-export const DEFAULT_AI_API_URL = "";
-export const DEFAULT_AI_MODEL = "";
+export const DEFAULT_AI_API_URL = "https://api.deepseek.com";
+export const DEFAULT_AI_MODEL = "deepseek-chat";
 
 export const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 

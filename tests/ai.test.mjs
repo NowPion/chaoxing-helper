@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resolveOpenAiEndpoints } from "../src/ai/endpoints.js";
+import { DEFAULT_AI_API_URL, DEFAULT_AI_MODEL, resolveOpenAiEndpoints } from "../src/ai/endpoints.js";
 import { getAnswerValues, parseOpenAiResponse } from "../src/ai/parser.js";
 import { buildQuestionMessages, extractQuestionImageUrls } from "../src/ai/prompt.js";
 import { useLogStore } from "../src/stores/log.js";
@@ -34,6 +34,29 @@ test("resolveOpenAiEndpoints normalizes base, /v1, and full chat URLs", () => {
     chatUrl: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
     modelsUrl: "https://generativelanguage.googleapis.com/v1beta/openai/models"
   });
+  assert.equal(DEFAULT_AI_API_URL, "https://api.deepseek.com");
+  assert.equal(DEFAULT_AI_MODEL, "deepseek-chat");
+  assert.deepEqual(resolveOpenAiEndpoints(DEFAULT_AI_API_URL), {
+    chatUrl: "https://api.deepseek.com/v1/chat/completions",
+    modelsUrl: "https://api.deepseek.com/v1/models"
+  });
+});
+
+test("default config and migration default to DeepSeek API while preserving custom config", () => {
+  const def = createDefaultConfig();
+  assert.equal(def.queryApis[0].url, "https://api.deepseek.com");
+  assert.equal(def.queryApis[0].model, "deepseek-chat");
+
+  const emptyMigrated = migrateConfig({ queryApis: [{ name: "AI", url: "", model: "", token: "" }] });
+  assert.equal(emptyMigrated.queryApis[0].url, "https://api.deepseek.com");
+  assert.equal(emptyMigrated.queryApis[0].model, "deepseek-chat");
+
+  const customMigrated = migrateConfig({
+    queryApis: [{ name: "AI", url: "https://api.siliconflow.cn/v1", model: "Qwen/Qwen2.5-7B-Instruct", token: "sk-custom" }]
+  });
+  assert.equal(customMigrated.queryApis[0].url, "https://api.siliconflow.cn/v1");
+  assert.equal(customMigrated.queryApis[0].model, "Qwen/Qwen2.5-7B-Instruct");
+  assert.equal(customMigrated.queryApis[0].token, "sk-custom");
 });
 
 test("parseOpenAiResponse strips <think> tags, code fences, and maps choice letters to option text", () => {
